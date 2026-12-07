@@ -55,13 +55,14 @@ Dependencias: ninguna.
 
 Dependencias: Fase 1 (para mensajes de error).
 
-- [ ] `aux_parse.c/.h`: `aux_parse_int` (solo dígitos, detecta overflow con `LONG_MAX`).
-- [ ] `parse.c/.h`: exactamente 8 argumentos + programa.
+- [x] `aux_parse.c/.h`: `aux_parse_int(s, &out)` (acepta un `+` inicial y whitespace inicial tipo `atoi`; resto estricto; overflow con `INT_MAX`).
+- [x] `parse.c/.h`: exactamente 8 argumentos + programa.
   Orden: `n_coders`, `t_burnout`, `t_compile`, `t_debug`, `t_refactor`,
   `compiles_required`, `cooldown`, `scheduler` (`fifo|edf`).
-- [ ] Validaciones: `n_coders >= 1`, tiempos `>= 0`, `compiles_required >= 1`
-      (según 0.3), `cooldown >= 0`, scheduler exacto.
-- [ ] Mensajes de error a `stderr` + `exit(EXIT_FAILURE)` (o retorno al cleanup).
+- [x] Validaciones: `n_coders >= 1`, tiempos `>= 0`, `compiles_required >= 0`
+      (0.3: 0 válido), `cooldown >= 0`, scheduler exacto.
+- [x] Mensajes de error a `stderr` vía `write(2, ...)`; `parse_args` retorna 0/-1 (el `exit` se hace en `main`, Fase 7).
+- [x] Test manual: 11 casos (válidos, `+200`, " 200", `42x`, `+`, `-5`, n=0, cupo 0, scheduler inválido, argc) verificados.
 
 **Salida:** `./codexion` con args inválidos falla limpio; con válidos llena `t_args`.
 
