@@ -12,24 +12,14 @@
 
 #include "aux_fmt.h"
 
-int	aux_fmt_ll(char *buf, long long n)
+static int	aux_put_u(char *buf, unsigned long long u)
 {
-	char				tmp[24];
-	int					len;
-	int					t;
-	unsigned long long	u;
-	int					neg;
+	char	tmp[24];
+	int		len;
+	int		t;
 
 	len = 0;
 	t = 0;
-	neg = 0;
-	if (n < 0)
-	{
-		neg = 1;
-		u = (unsigned long long)(-(n + 1)) + 1;
-	}
-	else
-		u = (unsigned long long)n;
 	if (u == 0)
 		tmp[t++] = '0';
 	while (u > 0)
@@ -37,11 +27,19 @@ int	aux_fmt_ll(char *buf, long long n)
 		tmp[t++] = (char)('0' + (u % 10));
 		u /= 10;
 	}
-	if (neg)
-		buf[len++] = '-';
 	while (t > 0)
 		buf[len++] = tmp[--t];
 	return (len);
+}
+
+int	aux_fmt_ll(char *buf, long long n)
+{
+	if (n < 0)
+	{
+		buf[0] = '-';
+		return (1 + aux_put_u(buf + 1, (unsigned long long)(-(n + 1)) + 1));
+	}
+	return (aux_put_u(buf, (unsigned long long)n));
 }
 
 int	aux_fmt_int(char *buf, int n)

@@ -11,9 +11,9 @@
 /* ************************************************************************** */
 
 #include "log.h"
-# include "aux_fmt.h"
-# include "aux_time.h"
-# include <unistd.h>
+#include "aux_fmt.h"
+#include "aux_time.h"
+#include <unistd.h>
 
 static const char	*event_str(t_logevent event)
 {

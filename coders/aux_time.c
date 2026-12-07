@@ -11,9 +11,9 @@
 /* ************************************************************************** */
 
 #include "aux_time.h"
-# include <unistd.h>
+#include <unistd.h>
 
-# define AUX_SLEEP_CHUNK_MS 50
+#define AUX_SLEEP_CHUNK_MS 50
 
 long long	aux_now_ms(void)
 {
