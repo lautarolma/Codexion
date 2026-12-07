@@ -193,10 +193,14 @@ usleep, write, malloc, free, printf, fprintf, strcmp, strlen, atoi, memset
 
 ---
 
-## 14. Supuestos y decisiones abiertas
+## 14. Supuestos y decisiones cerradas
 
 - `coders/` plano, auxiliares con prefijo `aux_` (confirmado).
 - Tie-breaker EDF: `deadline` ↑ → `coder_id` ↑ (confirmado).
-- Fuente de tiempo: `CLOCK_MONOTONIC` (decisión de diseño; `gettimeofday` sigue permitido).
+- Fuente de tiempo: `CLOCK_REALTIME` (decisión de diseño; `gettimeofday` sigue permitido). Motivo: `pthread_condattr_setclock` no está autorizado (§4).
 - `pthread_cond_signal` habilitado, pero la convención de seguridad es `broadcast` salvo prueba de corrección.
-- Pendiente (fase siguiente): `docs/ARCHITECTURE.md` y `docs/PLAN_IMPLEMENTACION.md`.
+- 0.1 `N == 1`: toma el único dongle, bloquea en el segundo inexistente y se agota → `exit 0`.
+- 0.2 Parsing: acepta un `+` inicial y whitespace inicial tipo `atoi`; overflow-safe; rechaza `+`, `-5`, `42x`, `42 `.
+- 0.3 `compiles_required == 0`: válido; objetivo en `t = 0` → salida vacía y `exit 0`.
+- 0.4 Monitor: `timedwait` + fallback `usleep(1000)`; base `CLOCK_REALTIME` con guardas.
+- Detalle ampliado en `docs/ARCHITECTURE.md` §17.

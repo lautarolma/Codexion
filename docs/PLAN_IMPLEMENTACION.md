@@ -16,20 +16,20 @@
 Antes de escribir lógica hay 4 decisiones abiertas (ver `ARCHITECTURE.md` §17). Se resuelven
 **con el usuario** y se registran en `SPECS.md`.
 
-| # | Decisión | Propuesta por defecto |
+| # | Decisión | Resultado final |
 |---|---|---|
-| 0.1 | `N == 1`: ¿un dongle sirve para ambas manos? | Sí; una sola adquisición y un solo log de "has taken a dongle" |
-| 0.2 | Parsing: ¿se acepta `+5`? | No; solo dígitos, sin signo ni espacios |
-| 0.3 | `compiles_required == 0` | Rechazar; mínimo `1` |
-| 0.4 | Monitor: `timedwait` vs `usleep(1000)` | `timedwait` con fallback documentado |
+| 0.1 | `N == 1` | Toma el único dongle, bloquea en el segundo inexistente y se agota → `exit 0` |
+| 0.2 | Parsing `+5` / espacios | Acepta un `+` inicial y whitespace inicial tipo `atoi`; overflow-safe |
+| 0.3 | `compiles_required == 0` | Válido; objetivo en `t = 0` → salida vacía y `exit 0` |
+| 0.4 | Monitor | `timedwait` + fallback `usleep(1000)`; base `CLOCK_REALTIME` con guardas |
 
 Pasos:
 
-- [ ] 0.1–0.4: confirmar y fijar en `SPECS.md`.
-- [ ] Crear `Makefile` en la raíz: `NAME=codexion`, `CFLAGS=-Wall -Wextra -Werror -pthread`,
+- [x] 0.1–0.4: confirmar y fijar en `SPECS.md`.
+- [x] Crear `Makefile` en la raíz: `NAME=codexion`, `CFLAGS=-Wall -Wextra -Werror -pthread`,
       `SRCS=coders/*.c`, `make`, `make clean`, `make re`.
-- [ ] Crear esqueleto de headers con include guards y el header 42.
-- [ ] Crear `coders/` (plano) y verificar que `make` corre vacío sin romper.
+- [x] Crear esqueleto de headers con include guards y el header 42.
+- [x] Crear `coders/` (plano) y verificar que `make` corre vacío sin romper.
 
 **Salida:** repo compila un `main` mínimo; decisiones registradas.
 
@@ -39,12 +39,13 @@ Pasos:
 
 Dependencias: ninguna.
 
-- [ ] `aux_time.c/.h`: `aux_now_ms()` con `clock_gettime(CLOCK_REALTIME)`,
-      `aux_abs_ts(ms)` → `struct timespec`, `aux_sleep_until(ms)` con `usleep` acotado.
-- [ ] `aux_fmt.c/.h`: formateo de `long long`/`int` en buffer sin `snprintf`.
-- [ ] `log.c/.h`: `log_state(sim, coder_id, event)` bajo `log_mutex`, buffer de stack +
-      `write(1, ...)`, timestamp relativo (`now - start_ms`).
-- [ ] Test unitario manual: imprimir las 5 frases del subject con el formato exacto.
+- [x] `aux_time.c/.h`: `aux_now_ms()` con `clock_gettime(CLOCK_REALTIME)`,
+      `aux_ms_to_ts(ms)` → `struct timespec` (clamp negativos), `aux_sleep_until(ms)` en chunks de 50 ms.
+- [x] `aux_fmt.c/.h`: `aux_fmt_ll/int/str` en buffer sin `snprintf`.
+- [x] `log.c/.h`: `log_state(sim, coder_id, t_logevent)` bajo `log_mutex`, buffer de stack +
+      `write(1, ...)` con helper `put_all` (maneja `__wur` y escrituras parciales), timestamp relativo.
+- [x] Test manual: las 5 frases con formato `<ts> <id> <frase>` verificadas.
+- [x] `sim.h`: modelo de datos completo (enums, waiter, heap, dongle, coder, args, sim).
 
 **Salida:** logs correctos y serializados; sin buffering.
 
@@ -151,7 +152,7 @@ Dependencias: todas.
 | `N=1` | `./codexion 1 800 200 200 200 3 5 edf` | según decisión 0.1 |
 | Cooldown 0 | `... 0 edf` | toma inmediata tras release |
 | Tiempos 0 | `./codexion 3 0 0 0 0 2 0 edf` | fases instantáneas, sin crash |
-| Cupo 0 | `./codexion 3 800 200 200 200 0 5 edf` | rechazo (decisión 0.3) |
+| Cupo 0 | `./codexion 3 800 200 200 200 0 5 edf` | aceptado; objetivo en t=0, salida vacía, exit 0 (0.3) |
 | Args inválidos | `./codexion 3 x ...` | error y exit ≠ 0 |
 | `N` grande | `./codexion 50 2000 100 100 100 100 10 edf` | sin deadlock ni leaks |
 

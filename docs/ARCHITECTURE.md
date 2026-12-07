@@ -45,7 +45,7 @@ Todos los `.c/.h` viven **planos** en `coders/`. Los auxiliares usan prefijo `au
 | `main.c` | entrada, orquestación, cleanup | `sim`, `parse` |
 | `parse.c/.h` | validación estricta de argv | `aux_parse` |
 | `aux_parse.c/.h` | `aux_parse_int` (dígitos, overflow) | — |
-| `aux_time.c/.h` | `aux_now_ms`, `aux_abs_ts`, `aux_sleep_until` | — |
+| `aux_time.c/.h` | `aux_now_ms`, `aux_ms_to_ts`, `aux_sleep_until` | — |
 | `aux_fmt.c/.h` | formateo numérico para logs (sin `snprintf`) | — |
 | `log.c/.h` | `log_state` serializado con `write` | `aux_fmt`, `sim` |
 | `sched.c/.h` | heap binario FIFO/EDF + comparador | `sim` |
@@ -229,6 +229,10 @@ while !stop:
 unlock; return false
 ```
 
+Nota: cada `dongle_acquire` exitoso emite su propio `has taken a dongle` (log por
+adquisición individual, no al completar el par). Así `N == 1` registra el único
+dongle antes de bloquearse en el segundo.
+
 ### 7.3 `dongle_release`
 ```text
 lock(d->mutex)
@@ -240,7 +244,7 @@ unlock
 ```
 
 ### 7.4 Caso `N == 1`
-Un solo coder y un solo dongle. Interpretación propuesta: `left == right == 0`; el par se reduce a **una** adquisición (el mismo dongle sirve para ambas manos) y se loguea **una** línea `has taken a dongle`. **Decisión abierta** (ver §17).
+Un solo coder y un solo dongle. Con `left == right == 0`, el coder adquiere el único dongle (log `has taken a dongle`), luego intenta adquirir el segundo (inexistente) y queda bloqueado; no compila y se agota en `t_burnout` → `exit 0`. **Decisión confirmada** (§17).
 
 ---
 
@@ -286,6 +290,7 @@ int sched_less(t_sim *s, t_waiter *a, t_waiter *b)
 
 - Base única: `clock_gettime(CLOCK_REALTIME)` (ms) vía `aux_now_ms()`.
   Motivo: `pthread_condattr_setclock` **no** está autorizado; `pthread_cond_timedwait` usa `CLOCK_REALTIME`. Usar monotonic obligaría a convertir cada deadline.
+- `t_logevent` (`log.h`): `LOG_TAKEN`, `LOG_COMPILING`, `LOG_DEBUGGING`, `LOG_REFACTORING`, `LOG_BURNED`.
 - Logs: `timestamp = now_ms - sim->start_ms`.
 - `log_state(sim, coder_id, event)`:
   1. `lock(log_mutex)`.
@@ -335,7 +340,7 @@ sim_destroy(&sim)
 
 | Caso | Manejo |
 |---|---|
-| `N == 1` | un dongle; ver §7.4 (decisión abierta) |
+| `N == 1` | un dongle; toma uno, bloquea en el segundo y se agota (§7.4) |
 | `cooldown == 0` | `timedwait` no se usa; toma inmediata tras release |
 | `time_* == 0` | fases instantáneas; el ciclo puede ser muy rápido |
 | Burnout durante compile | el deadline se evalúa igual; puede agotarse dentro de la fase |
@@ -366,6 +371,7 @@ sim_destroy(&sim)
 - Sin globales.
 - Sin `snprintf`, `fflush`, `pthread_condattr_setclock` (no autorizadas).
 - Respetar límites de Norma: archivos chicos, funciones cortas, parámetros acotados, sin `for`/`do-while` si la Norma del campus lo prohíbe, headers con guardas.
+- Norminette 3.3.60: directivas de preprocesador **sin** espacio tras `#` (`#include`, `#define`) en `.c`; funciones ≤ 25 líneas. Correr `norminette coders` antes de cada commit.
 
 ---
 
@@ -383,9 +389,9 @@ sim_destroy(&sim)
 
 ---
 
-## 17. Decisiones abiertas (a confirmar antes de implementar)
+## 17. Decisiones de diseño (resueltas, v1.5)
 
-1. **`N == 1`:** ¿el único dongle sirve para ambas manos (compila) o el coder no puede compilar y se agota? Propuesta: sirve para ambas.
-2. **Parsing estricto:** ¿aceptamos `+5`? Propuesta: solo dígitos, sin signo, sin espacios.
-3. **`number_of_compiles_required == 0`:** ¿parada inmediata o rechazo? Propuesta: rechazar (`>= 1`).
-4. **Monitor:** `timedwait` (preciso) vs `usleep(1000)` (simple). Propuesta: `timedwait` con fallback.
+1. **`N == 1`:** el coder toma el único dongle (log `has taken a dongle`), intenta el segundo inexistente, se bloquea y se agota en `t_burnout` → `exit 0` (§7.4).
+2. **Parsing:** se acepta un único `+` inicial y whitespace inicial tipo `atoi`; el resto es estricto, con detección de overflow. Se rechaza `+`, `-5`, `42x`, `42 `.
+3. **`number_of_compiles_required == 0`:** válido. Objetivo cumplido en `t = 0` → salida vacía y `exit 0`; `sim_init` setea `stop = 1` para evitar carrera con `t_burnout`.
+4. **Monitor:** `pthread_cond_timedwait` primario + loop `usleep(1000)` como fallback. Base `CLOCK_REALTIME` pura (§10), con guardas: chequear retorno de `timedwait`, normalizar/clampear `timespec`, dormir en chunks.
