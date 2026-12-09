@@ -72,9 +72,10 @@ Dependencias: Fase 1 (para mensajes de error).
 
 Dependencias: Fase 1.
 
-- [ ] `sched.c/.h`: heap binario mínimo con `push`, `pop`, `peek`.
-- [ ] Comparador `sched_less` con FIFO (`seq`) y EDF (`deadline` → `coder_id`).
-- [ ] Test aislado: empujar waiters con deadlines desordenados y verificar orden de salida
+- [x] `scheduler.c/.h` (API push/pop/peek) + `sched_heap.c/.h` (up/down, comparador): heap binario mínimo.
+      Nota: el header se llama `scheduler.h` para no colisionar con el `<sched.h>` del sistema que incluye `pthread.h`.
+- [x] Comparador `sched_less` con FIFO (`seq`) y EDF (`deadline` → `coder_id`).
+- [x] Test aislado: empujar waiters con deadlines desordenados y verificar orden de salida
       para `fifo` y `edf`, incluidos empates.
 
 **Salida:** heap correcto y determinista; claves inmutables.

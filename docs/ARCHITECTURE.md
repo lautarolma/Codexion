@@ -48,7 +48,7 @@ Todos los `.c/.h` viven **planos** en `coders/`. Los auxiliares usan prefijo `au
 | `aux_time.c/.h` | `aux_now_ms`, `aux_ms_to_ts`, `aux_sleep_until` | — |
 | `aux_fmt.c/.h` | formateo numérico para logs (sin `snprintf`) | — |
 | `log.c/.h` | `log_state` serializado con `write` | `aux_fmt`, `sim` |
-| `sched.c/.h` | heap binario FIFO/EDF + comparador | `sim` |
+| `scheduler.c/.h` + `sched_heap.c/.h` | heap binario FIFO/EDF + comparador | `sim` |
 | `dongle.c/.h` | estado del dongle, cola, cooldown, acquire/release | `sched`, `aux_time` |
 | `coder.c/.h` | ciclo de vida del coder (hilo) | `dongle`, `log`, `sim` |
 | `monitor.c/.h` | detección de burnout y stop | `sim`, `log` |

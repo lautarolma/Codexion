@@ -31,15 +31,15 @@ static const char	*event_str(t_logevent event)
 static void	put_all(char *buf, int len)
 {
 	int	off;
-	int	ret;
+	int	result;
 
 	off = 0;
 	while (off < len)
 	{
-		ret = (int)write(1, buf + off, (size_t)(len - off));
-		if (ret <= 0)
+		result = (int)write(1, buf + off, (size_t)(len - off));
+		if (result <= 0)
 			return ;
-		off += ret;
+		off += result;
 	}
 }
 

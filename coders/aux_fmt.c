@@ -12,34 +12,46 @@
 
 #include "aux_fmt.h"
 
-static int	aux_put_u(char *buf, unsigned long long u)
+static int	aux_count_digits(unsigned long long value)
 {
-	char	tmp[24];
 	int		len;
-	int		t;
 
-	len = 0;
-	t = 0;
-	if (u == 0)
-		tmp[t++] = '0';
-	while (u > 0)
+	len = 1;
+	while (value >= 10)
 	{
-		tmp[t++] = (char)('0' + (u % 10));
-		u /= 10;
+		value /= 10;
+		len++;
 	}
-	while (t > 0)
-		buf[len++] = tmp[--t];
 	return (len);
+}
+
+static void	aux_write_digits(char *buf, unsigned long long value, int len)
+{
+	while (len > 0)
+	{
+		len--;
+		buf[len] = (char)('0' + (value % 10));
+		value /= 10;
+	}
 }
 
 int	aux_fmt_ll(char *buf, long long n)
 {
+	unsigned long long	value;
+	int					len;
+
 	if (n < 0)
 	{
 		buf[0] = '-';
-		return (1 + aux_put_u(buf + 1, (unsigned long long)(-(n + 1)) + 1));
+		value = (unsigned long long)(-(n + 1)) + 1;
+		len = aux_count_digits(value);
+		aux_write_digits(buf + 1, value, len);
+		return (len + 1);
 	}
-	return (aux_put_u(buf, (unsigned long long)n));
+	value = (unsigned long long)n;
+	len = aux_count_digits(value);
+	aux_write_digits(buf, value, len);
+	return (len);
 }
 
 int	aux_fmt_int(char *buf, int n)

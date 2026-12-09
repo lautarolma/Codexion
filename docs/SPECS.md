@@ -47,7 +47,7 @@ Uso:
 | `time_to_compile` | entero ms | ≥ 0 |
 | `time_to_debug` | entero ms | ≥ 0 |
 | `time_to_refactor` | entero ms | ≥ 0 |
-| `number_of_compiles_required` | entero | ≥ 1 (objetivo global) |
+| `number_of_compiles_required` | entero | ≥ 0 (objetivo global; 0 válido según 0.3) |
 | `dongle_cooldown` | entero ms | ≥ 0 |
 | `scheduler` | string | exactamente `fifo` o `edf` |
 
