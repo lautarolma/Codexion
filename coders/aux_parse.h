@@ -13,6 +13,11 @@
 #ifndef AUX_PARSE_H
 # define AUX_PARSE_H
 
-int	aux_parse_int(const char *s, int *out);
+# include <stdbool.h>
+
+/*
+** Returns true when a valid integer was parsed into *out.
+*/
+bool	aux_parse_int(const char *s, int *out);
 
 #endif

@@ -12,10 +12,10 @@
 
 #include "dongle.h"
 
-static int	acquire_one(t_sim *sim, t_coder *coder, int idx)
+static bool	acquire_one(t_sim *sim, t_coder *coder, int idx)
 {
 	if (idx < 0 || idx >= sim->args.n_coders)
-		return (0);
+		return (false);
 	return (dongle_acquire(sim, &sim->dongles[idx], coder));
 }
 
@@ -37,14 +37,14 @@ static void	pick_order(t_coder *coder, int *first, int *second)
 	}
 }
 
-int	dongle_acquire_pair(t_sim *sim, t_coder *coder)
+bool	dongle_acquire_pair(t_sim *sim, t_coder *coder)
 {
 	int	first;
 	int	second;
 
 	pick_order(coder, &first, &second);
 	if (!acquire_one(sim, coder, first))
-		return (0);
+		return (false);
 	if (second == first)
 	{
 		pthread_mutex_lock(&sim->state_mutex);
@@ -52,14 +52,14 @@ int	dongle_acquire_pair(t_sim *sim, t_coder *coder)
 			pthread_cond_wait(&sim->state_cond, &sim->state_mutex);
 		pthread_mutex_unlock(&sim->state_mutex);
 		release_one(sim, first);
-		return (0);
+		return (false);
 	}
 	if (!acquire_one(sim, coder, second))
 	{
 		release_one(sim, first);
-		return (0);
+		return (false);
 	}
-	return (1);
+	return (true);
 }
 
 void	dongle_release_pair(t_sim *sim, t_coder *coder)

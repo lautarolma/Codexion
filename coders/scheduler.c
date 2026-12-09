@@ -14,20 +14,20 @@
 #include "sched_heap.h"
 #include <stddef.h>
 
-int	sched_push(t_sim *sim, t_heap *heap, t_waiter *waiter)
+bool	sched_push(t_sim *sim, t_heap *heap, t_waiter *waiter)
 {
 	if (heap->size >= heap->cap)
-		return (0);
+		return (false);
 	heap->items[heap->size] = *waiter;
 	heap->size++;
 	sched_up(sim, heap, heap->size - 1);
-	return (1);
+	return (true);
 }
 
-int	sched_pop(t_sim *sim, t_heap *heap, t_waiter *out)
+bool	sched_pop(t_sim *sim, t_heap *heap, t_waiter *out)
 {
 	if (heap->size == 0)
-		return (0);
+		return (false);
 	if (out)
 		*out = heap->items[0];
 	heap->size--;
@@ -36,7 +36,7 @@ int	sched_pop(t_sim *sim, t_heap *heap, t_waiter *out)
 		heap->items[0] = heap->items[heap->size];
 		sched_down(sim, heap, 0);
 	}
-	return (1);
+	return (true);
 }
 
 t_waiter	*sched_peek(t_heap *heap)

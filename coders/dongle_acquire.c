@@ -16,14 +16,14 @@
 #include "scheduler.h"
 #include <stddef.h>
 
-static int	sim_is_stop(t_sim *sim)
+static bool	sim_is_stop(t_sim *sim)
 {
 	int	stop;
 
 	pthread_mutex_lock(&sim->state_mutex);
 	stop = sim->stop;
 	pthread_mutex_unlock(&sim->state_mutex);
-	return (stop);
+	return (stop != 0);
 }
 
 static void	enqueue_waiter(t_sim *sim, t_dongle *d, t_coder *coder, int *enq)
@@ -45,28 +45,28 @@ static void	enqueue_waiter(t_sim *sim, t_dongle *d, t_coder *coder, int *enq)
 	*enq = 1;
 }
 
-static int	wait_cooldown(t_dongle *d, long long now)
+static bool	wait_cooldown(t_dongle *d, long long now)
 {
 	struct timespec	ts;
 
 	if (now >= d->cooldown_until)
-		return (1);
+		return (true);
 	aux_ms_to_ts(d->cooldown_until, &ts);
 	pthread_cond_timedwait(&d->cond, &d->mutex, &ts);
-	return (0);
+	return (false);
 }
 
-static int	take_dongle(t_sim *sim, t_dongle *d, t_coder *coder)
+static bool	take_dongle(t_sim *sim, t_dongle *d, t_coder *coder)
 {
 	d->available = 0;
 	d->holder = coder->id;
 	sched_pop(sim, &d->waiters, NULL);
 	pthread_mutex_unlock(&d->mutex);
 	log_state(sim, coder->id, LOG_TAKEN);
-	return (1);
+	return (true);
 }
 
-int	dongle_acquire(t_sim *sim, t_dongle *d, t_coder *coder)
+bool	dongle_acquire(t_sim *sim, t_dongle *d, t_coder *coder)
 {
 	t_waiter	*head;
 	int			enq;
@@ -88,5 +88,5 @@ int	dongle_acquire(t_sim *sim, t_dongle *d, t_coder *coder)
 			pthread_cond_wait(&d->cond, &d->mutex);
 	}
 	pthread_mutex_unlock(&d->mutex);
-	return (0);
+	return (false);
 }

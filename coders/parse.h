@@ -15,6 +15,9 @@
 
 # include "sim.h"
 
+/*
+** Returns 0 on success, -1 on error.
+*/
 int	parse_args(int argc, char **argv, t_args *args);
 
 #endif

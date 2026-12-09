@@ -14,7 +14,7 @@
 #include "aux_time.h"
 #include <stddef.h>
 
-int	dongle_init(t_dongle *d, int id, t_waiter *slice, int cap)
+bool	dongle_init(t_dongle *d, int id, t_waiter *slice, int cap)
 {
 	d->id = id;
 	d->available = 1;
@@ -24,13 +24,13 @@ int	dongle_init(t_dongle *d, int id, t_waiter *slice, int cap)
 	d->waiters.size = 0;
 	d->waiters.cap = cap;
 	if (pthread_mutex_init(&d->mutex, NULL) != 0)
-		return (0);
+		return (false);
 	if (pthread_cond_init(&d->cond, NULL) != 0)
 	{
 		pthread_mutex_destroy(&d->mutex);
-		return (0);
+		return (false);
 	}
-	return (1);
+	return (true);
 }
 
 void	dongle_destroy(t_dongle *d)

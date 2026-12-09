@@ -13,12 +13,12 @@
 #include "aux_parse.h"
 #include <limits.h>
 
-static int	is_space(char c)
+static bool	is_space(char c)
 {
 	return (c == ' ' || (c >= '\t' && c <= '\r'));
 }
 
-static int	aux_digits(const char *s, int *i, int *out)
+static bool	aux_digits(const char *s, int *i, int *out)
 {
 	int	start;
 	int	val;
@@ -30,17 +30,17 @@ static int	aux_digits(const char *s, int *i, int *out)
 	{
 		digit = s[*i] - '0';
 		if (val > (INT_MAX - digit) / 10)
-			return (0);
+			return (false);
 		val = val * 10 + digit;
 		(*i)++;
 	}
 	if (*i == start)
-		return (0);
+		return (false);
 	*out = val;
-	return (1);
+	return (true);
 }
 
-int	aux_parse_int(const char *s, int *out)
+bool	aux_parse_int(const char *s, int *out)
 {
 	int	i;
 
@@ -50,8 +50,8 @@ int	aux_parse_int(const char *s, int *out)
 	if (s[i] == '+')
 		i++;
 	if (!aux_digits(s, &i, out))
-		return (0);
+		return (false);
 	if (s[i] != '\0')
-		return (0);
-	return (1);
+		return (false);
+	return (true);
 }
