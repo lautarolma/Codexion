@@ -9,6 +9,12 @@
 > Este plan es incremental: cada fase deja el repo compilando (cuando aplica) y con un commit
 > conventional. No se escribe todo de una y se reza.
 
+## Convención de retorno (módulos)
+
+- **Predicado / acción sí-no** ("¿pude?", "¿es válido?", "¿hay elemento?") → tipo `bool` (`true` = éxito/sí, `false` = fallo/no).
+- **Operación / status** (estilo comando/syscall, orquesta pasos o reporta error) → `int` (`0` = éxito, `-1` = error).
+- En fronteras con pthread (devuelve `0` en éxito), traducir a la convención del módulo y dejar comentario corto en el header.
+
 ---
 
 ## Fase 0 — Compuerta de decisiones y andamiaje
@@ -146,24 +152,38 @@ Dependencias: todas.
 
 ## Fase 8 — Pruebas
 
+> Nota (2026-12-09): se incorporaron 4 checks rescatados de la guía externa
+> (`/home/laviles/External_sources/codexion`, auditada en
+> `docs/EXTERNAL_SOURCE_AUDIT.md` y `docs/EXTERNAL_SOURCE_FORENSICS.md`) como
+> checklist de pruebas, filtrados por la spec EN v1.5 (fuente de verdad). Se
+> descartan por diseño: snippets con bug (F-01, cooldown con `now` indefinido),
+> tests opinionados de parsing que chocan con 0.2 (decisión de parsing ya fijada)
+> (F-06), remoción/lazy-invalidation en heap innecesaria por invariantes de F3/F4
+> (fase 3 scheduler / fase 4 dongles), y cualquier regla basada en v1.2 que no
+> cubre tie-breaker EDF ni funciones v1.5 (F-09/F-10).
+
 ### Matriz funcional
 | Escenario | Comando (ejemplo) | Esperado |
 |---|---|---|
 | Caso base EDF | `./codexion 5 800 200 200 200 10 5 edf` | 5 coders, cupo 10, orden EDF |
 | Caso base FIFO | `./codexion 5 800 200 200 200 10 5 fifo` | orden FIFO |
-| `N=1` | `./codexion 1 800 200 200 200 3 5 edf` | según decisión 0.1 |
+| `N=1` (determinista) | `./codexion 1 400 200 200 100 3 0 fifo` | según 0.1: toma 1 dongle, bloquea en el 2º, `burned out` ~400 ms (dentro de 10 ms), `exit 0` |
 | Cooldown 0 | `... 0 edf` | toma inmediata tras release |
 | Tiempos 0 | `./codexion 3 0 0 0 0 2 0 edf` | fases instantáneas, sin crash |
-| Cupo 0 | `./codexion 3 800 200 200 200 0 5 edf` | aceptado; objetivo en t=0, salida vacía, exit 0 (0.3) |
-| Args inválidos | `./codexion 3 x ...` | error y exit ≠ 0 |
+| Cupo 0 | `./codexion 3 800 200 200 200 0 5 edf` | aceptado; objetivo en t=0, salida vacía, `exit 0` (0.3) |
+| Args inválidos | `./codexion 3 x ...` | error y `exit != 0` |
 | `N` grande | `./codexion 50 2000 100 100 100 100 10 edf` | sin deadlock ni leaks |
+| FIFO vs EDF (mismo escenario) | mismo comando/params en `fifo` y en `edf` (calibrar en F8 y guardar el comando) | escenario donde FIFO deja agotar a un coder y EDF permite completar a todos (viable) |
 
 ### Pruebas de concurrencia
 - [ ] Estrés: repetir 100 veces el caso base, buscar cuelgues.
-- [ ] Interleaving de logs: nunca dos líneas mezcladas por `write` concurrente.
+- [ ] Oráculo de logs (a): nunca dos líneas mezcladas por `write` concurrente.
+- [ ] Oráculo de logs (b): por cada `is compiling` hubo exactamente 2 `has taken a dongle` del mismo coder.
+- [ ] Oráculo de logs (c): ninguna línea de estado después de `burned out`.
 - [ ] Burnout: `t_burnout < t_compile` → todos se agotan, sin deadlock.
 - [ ] Burnout simultáneo: `t_burnout` chico con `N` grande.
 - [ ] Stop con waiters en cola: nadie queda bloqueado.
+- [ ] Cooldown no busy-wait: run con `dongle_cooldown` grande no clava un core al 100% (caza `timedwait` absoluto mal armado).
 
 ### Norma
 - [ ] Límite de líneas por archivo/función, parámetros, sin `for`/`do-while` si aplica,
