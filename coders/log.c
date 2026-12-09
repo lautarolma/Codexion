@@ -43,12 +43,26 @@ static void	put_all(char *buf, int len)
 	}
 }
 
+static bool	should_print(t_sim *sim, t_logevent event)
+{
+	bool	stop;
+
+	pthread_mutex_lock(&sim->state_mutex);
+	stop = (sim->stop != 0);
+	pthread_mutex_unlock(&sim->state_mutex);
+	if (!stop)
+		return (true);
+	return (event == LOG_BURNED);
+}
+
 void	log_state(t_sim *sim, int coder_id, t_logevent event)
 {
 	char		buf[128];
 	long long	ts;
 	int			len;
 
+	if (!should_print(sim, event))
+		return ;
 	ts = aux_now_ms() - sim->start_ms;
 	if (ts < 0)
 		ts = 0;

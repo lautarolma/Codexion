@@ -22,6 +22,7 @@
 */
 bool	dongle_init(t_dongle *d, int id, t_waiter *slice, int cap);
 void	dongle_destroy(t_dongle *d);
+/* Internal enq state: 0 = not queued, 1 = queued, -1 = enqueue failed. */
 bool	dongle_acquire(t_sim *sim, t_dongle *d, t_coder *coder);
 void	dongle_release(t_sim *sim, t_dongle *d);
 bool	dongle_acquire_pair(t_sim *sim, t_coder *coder);

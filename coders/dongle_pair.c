@@ -37,6 +37,10 @@ static void	pick_order(t_coder *coder, int *first, int *second)
 	}
 }
 
+/*
+ * Acquire dongles in ascending index order, regardless of their left/right
+ * assignment. A consistent global order prevents circular wait and deadlock.
+ */
 bool	dongle_acquire_pair(t_sim *sim, t_coder *coder)
 {
 	int	first;

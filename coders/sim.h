@@ -63,6 +63,7 @@ typedef struct s_coder
 	long long		last_compile_start;
 	int				compiles_done;
 	t_state			state;
+	struct s_sim	*sim;
 }	t_coder;
 
 typedef struct s_args
