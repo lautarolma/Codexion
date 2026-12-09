@@ -128,6 +128,7 @@ Dependencias: Fases 1, 5.
 - [ ] Al despertar: por cada coder no terminado con `now >= deadline` → log `burned out`,
       setear `stop`, soltar `state_mutex`, `broadcast` de `state_cond` y dongles.
 - [ ] Coder: `signal/broadcast` en `state_cond` al empezar/terminar compile.
+- [ ] Verificar carrera stop-vs-adquisición/compile (F4/F5, fases 4/5 ya implementadas): `dongle_acquire` chequea `stop` pero la toma no es atómica con ese check; un coder puede llegar a `coder_begin_compile` justo cuando se activa `stop`. Definir/validar el guardia (re-chequeo de `stop` antes de marcar compile o al tomar) sin romper jerarquía de locks.
 - [ ] Protocolo de stop completo (join de todos, sin cuelgues).
 
 **Salida:** burnout detectado dentro de 10 ms; simulación termina limpia por objetivo o burnout.
@@ -143,6 +144,7 @@ Dependencias: todas.
 - [ ] `main.c`: parse → init → create monitor → create coders → join → destroy,
       con un único `cleanup:`.
 - [ ] Error path de `pthread_create` a mitad: stop + broadcast + join de creados + destroy.
+- [ ] Confirmar integración del protocolo de stop end-to-end (incluye carrera stop-vs-adquisición/compile señalada en F6): ningún hilo queda colgado y no hay logs de estado después de `burned out`.
 - [ ] `make` limpio con `-Wall -Wextra -Werror`.
 - [ ] `valgrind --leak-check=full` sin leaks ni errores.
 
