@@ -86,13 +86,13 @@ Dependencias: Fase 1.
 
 Dependencias: Fase 3.
 
-- [ ] `dongle.c/.h`: init/destroy de mutex y cond por dongle.
-- [ ] `dongle_acquire`: encolar (una sola vez), loop con `stop`, cabeza + `available` +
+- [x] `dongle.c/.h`: init/destroy de mutex y cond por dongle.
+- [x] `dongle_acquire`: encolar (una sola vez), loop con `stop`, cabeza + `available` +
       `cooldown_until`, `timedwait` para cooldown, `wait` si no es cabeza.
-- [ ] `dongle_release`: `available=1`, `holder=-1`, `cooldown_until=now+cooldown`,
+- [x] `dongle_release`: `available=1`, `holder=-1`, `cooldown_until=now+cooldown`,
       `broadcast`.
-- [ ] `acquire_pair` con orden total (menor índice primero) y rollback si stop.
-- [ ] Caso `N == 1` según decisión 0.1.
+- [x] `acquire_pair` con orden total (menor índice primero) y rollback si stop.
+- [x] Caso `N == 1` según decisión 0.1.
 
 **Salida:** adquisición justa y sin deadlock; cooldown respetado.
 
