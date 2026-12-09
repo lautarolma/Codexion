@@ -108,12 +108,12 @@ Dependencias: Fase 3.
 
 Dependencias: Fases 1, 2, 4.
 
-- [ ] `coder.c/.h`: `coder_routine(void *arg)`.
-- [ ] Ciclo: acquire → log take (x2) → `COMPILING` + `last_compile_start` + `signal` →
+- [x] `coder.c/.h` (+ `coder_state.c`, `coder_sleep.c`): `coder_routine(void *arg)`.
+- [x] Ciclo: acquire → log take (x2) → `COMPILING` + `last_compile_start` + `signal` →
       log compiling → sleep compile → release → `compiles_done++` → log debugging →
       sleep debug → log refactoring → sleep refactor → repetir.
-- [ ] Condición de objetivo: al llegar todos a `compiles_required`, setear `stop`.
-- [ ] Chequeo de `stop` al inicio de cada vuelta y en los waits.
+- [x] Condición de objetivo: al llegar todos a `compiles_required`, setear `stop`.
+- [x] Chequeo de `stop` al inicio de cada vuelta y en los waits.
 
 **Salida:** N coders compilan, loguean y respetan el cupo.
 
@@ -197,8 +197,10 @@ Dependencias: todas.
 ## Fase 9 — README y cierre
 
 - [ ] `README.md` en **inglés** (mandatorio en v1.5): descripción, build (`make`),
-      uso, argumentos, scheduler, ejemplo.
-- [ ] Revisar que `docs/` no se toque desde el Makefile (es submódulo).
+      uso, argumentos, scheduler, ejemplo. Revalidar contenido contra comportamiento real final (monitor/stop, parsing, etc.).
+- [ ] Revisar material visual de arquitectura (`docs/Codexion_Concurrency_and_Memory_Architecture.pdf`, 12 páginas gráficas, foco heap/scheduler/memoria): confirmar que cubre lo esperado para defensa y evaluar compatibilidad de incrustar PNG en README (README puede quedar desbalanceado si se embeben 12 imágenes muy densas; alternativa: 1 imagen resumen + link al PDF).
+- [ ] Revisar estructura de `docs/`: decidir si se mantiene en el repo principal o sale como submódulo (nota: el plan lo asumía como submódulo, pero hoy no hay `.gitmodules`; confirmar antes de actuar).
+- [ ] Revisar que `docs/` no se toque desde el Makefile.
 - [ ] Commit final conventional.
 
 **Salida:** repo entregable.
