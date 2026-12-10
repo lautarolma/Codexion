@@ -29,13 +29,17 @@ static bool	sim_is_stop(t_sim *sim)
 static void	enqueue_waiter(t_sim *sim, t_dongle *d, t_coder *coder, int *enq)
 {
 	t_waiter	waiter;
+	long long	start;
 
 	if (*enq)
 		return ;
 	pthread_mutex_lock(&sim->state_mutex);
 	waiter.coder_id = coder->id;
 	waiter.seq = sim->next_seq++;
-	waiter.deadline = coder->last_compile_start + sim->args.t_burnout;
+	start = coder->last_compile_start;
+	if (start == 0)
+		start = sim->start_ms;
+	waiter.deadline = start + sim->args.t_burnout;
 	pthread_mutex_unlock(&sim->state_mutex);
 	if (!sched_push(sim, &d->waiters, &waiter))
 	{
@@ -58,9 +62,17 @@ static bool	wait_cooldown(t_dongle *d, long long now)
 
 static bool	take_dongle(t_sim *sim, t_dongle *d, t_coder *coder)
 {
+	pthread_mutex_lock(&sim->state_mutex);
+	if (sim->stop)
+	{
+		pthread_mutex_unlock(&sim->state_mutex);
+		pthread_mutex_unlock(&d->mutex);
+		return (false);
+	}
 	d->available = 0;
 	d->holder = coder->id;
 	sched_pop(sim, &d->waiters, NULL);
+	pthread_mutex_unlock(&sim->state_mutex);
 	pthread_mutex_unlock(&d->mutex);
 	log_state(sim, coder->id, LOG_TAKEN);
 	return (true);

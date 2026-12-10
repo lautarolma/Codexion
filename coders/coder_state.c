@@ -13,6 +13,7 @@
 #include "coder.h"
 #include "aux_time.h"
 #include "log.h"
+#include <stddef.h>
 
 bool	coder_should_stop(t_sim *sim)
 {
@@ -27,31 +28,35 @@ bool	coder_should_stop(t_sim *sim)
 static bool	all_done(t_sim *sim)
 {
 	int	i;
-	int	required;
+	int	need;
 
-	required = sim->args.compiles_required;
+	need = sim->args.compiles_required;
+	if (need <= 0)
+		return (false);
 	i = 0;
 	while (i < sim->args.n_coders)
 	{
-		if (sim->coders[i].compiles_done < required)
+		if (sim->coders[i].compiles_done < need)
 			return (false);
 		i++;
 	}
 	return (true);
 }
 
-long long	coder_begin_compile(t_sim *sim, t_coder *coder)
+bool	coder_begin_compile(t_sim *sim, t_coder *coder)
 {
-	long long	start;
-
-	start = aux_now_ms();
 	pthread_mutex_lock(&sim->state_mutex);
-	coder->last_compile_start = start;
+	if (sim->stop)
+	{
+		pthread_mutex_unlock(&sim->state_mutex);
+		return (false);
+	}
+	coder->last_compile_start = aux_now_ms();
 	coder->state = ST_COMPILING;
 	pthread_cond_broadcast(&sim->state_cond);
 	pthread_mutex_unlock(&sim->state_mutex);
 	log_state(sim, coder->id, LOG_COMPILING);
-	return (start);
+	return (true);
 }
 
 static void	wake_dongles(t_sim *sim)

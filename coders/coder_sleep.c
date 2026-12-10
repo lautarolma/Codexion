@@ -38,6 +38,11 @@ void	coder_sleep_phase(t_sim *sim, t_coder *coder, long long ms,
 	t_logevent	ev;
 
 	pthread_mutex_lock(&sim->state_mutex);
+	if (sim->stop)
+	{
+		pthread_mutex_unlock(&sim->state_mutex);
+		return ;
+	}
 	coder->state = state;
 	pthread_mutex_unlock(&sim->state_mutex);
 	ev = LOG_DEBUGGING;

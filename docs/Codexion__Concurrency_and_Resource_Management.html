@@ -1,0 +1,2792 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="artifact-type" content="narrative">
+  <meta name="design-style" content="aurora">
+  <title>Codexion — Flujo de Concurrencia en C</title>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/scrollama@3.2.0/build/scrollama.min.js"></script>
+  <style>
+    :root {
+      color-scheme: dark;
+
+      /* Page and surfaces: deep oceanic slate steps (Aurora) */
+      --background: #0c1214;
+      --surface-container-low: #111a1e;
+      --surface-container: #152024;
+      --surface-container-high: #1c2a30;
+
+      /* Text */
+      --on-surface: #edf3f5;
+      --on-surface-variant: #94a8b0;
+
+      /* Borders */
+      --outline: #38515c;
+      --outline-variant: #213138;
+
+      /* Accents */
+      --primary: #63c7d6;
+      --on-primary: #081214;
+      --primary-container: #163840;
+      --on-primary-container: #c7f0f7;
+      --secondary: #5d7882;
+      --tertiary: #87d69b;
+      --error: #f27474;
+      --on-error: #1a0606;
+
+      /* Data series */
+      --data-1: #63c7d6;
+      --data-2: #87d69b;
+      --data-3: #e8b954;
+      --data-4: #f08c70;
+      --data-context: #415861;
+
+      /* Semantic */
+      --positive: #87d69b;
+      --warning: #e8b954;
+      --focus: #63c7d6;
+
+      /* Fonts */
+      --font-headline: 'Instrument Sans', sans-serif;
+      --font-body: 'Plus Jakarta Sans', sans-serif;
+      --font-label: 'Geist Mono', monospace;
+
+      /* Shape */
+      --rounded: 0.5rem;
+      --rounded-lg: 0.75rem;
+      --rounded-full: 9999px;
+
+      /* Style effects */
+      --hairline: 1px solid var(--outline-variant);
+      --hairline-strong: 1px solid var(--outline);
+      --panel-gradient: linear-gradient(180deg, #162226 0%, #111a1e 100%);
+      --heading-tracking: -0.025em;
+      --label-tracking: 0.06em;
+      --sage-tint: color-mix(in srgb, var(--tertiary) 13%, transparent);
+      --cyan-tint: color-mix(in srgb, var(--primary) 13%, transparent);
+      --amber-tint: color-mix(in srgb, var(--warning) 14%, transparent);
+      --error-tint: color-mix(in srgb, var(--error) 14%, transparent);
+      --sage-border: color-mix(in srgb, var(--tertiary) 40%, transparent);
+      --cyan-border: color-mix(in srgb, var(--primary) 45%, transparent);
+      --amber-border: color-mix(in srgb, var(--warning) 45%, transparent);
+      --error-border: color-mix(in srgb, var(--error) 45%, transparent);
+      --scrim: color-mix(in srgb, var(--background) 88%, transparent);
+
+      /* Type scale (Narrative) */
+      --display-size: clamp(2.4rem, 1.5rem + 3.6vw, 4.25rem);
+      --headline-size: clamp(1.65rem, 1.2rem + 1.8vw, 2.4rem);
+      --subhead-size: clamp(1.125rem, 1.02rem + 0.5vw, 1.375rem);
+      --body-size: clamp(1rem, 0.96rem + 0.2vw, 1.125rem);
+      --label-size: clamp(0.75rem, 0.72rem + 0.12vw, 0.8125rem);
+
+      /* Spacing scale */
+      --space-xs: 0.25rem;
+      --space-sm: 0.5rem;
+      --space-md: 1rem;
+      --space-lg: 1.5rem;
+      --space-xl: 2.5rem;
+      --space-2xl: 4rem;
+      --space-3xl: 6rem;
+
+      /* Motion */
+      --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+      --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+      --dur-micro: 120ms;
+      --dur-short: 220ms;
+      --dur-long: 420ms;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      overflow-x: clip;
+      margin: 0;
+      padding: 0;
+      background: var(--background);
+      color: var(--on-surface);
+      font-family: var(--font-body);
+      font-size: var(--body-size);
+      line-height: 1.6;
+      scroll-behavior: smooth;
+    }
+
+    header {
+      position: static !important;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--focus);
+      outline-offset: 2px;
+    }
+
+    .wrap {
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 0 var(--space-lg);
+      overflow-x: clip;
+    }
+
+    .wrap * {
+      min-width: 0;
+    }
+
+    /* Typography */
+    h1, h2, h3, h4 {
+      font-family: var(--font-headline);
+      font-weight: 600;
+      letter-spacing: var(--heading-tracking);
+      color: var(--on-surface);
+      margin: 0;
+    }
+
+    p {
+      margin: 0;
+      max-width: 65ch;
+      color: var(--on-surface-variant);
+    }
+
+    strong {
+      color: var(--on-surface);
+      font-weight: 600;
+    }
+
+    code, .mono {
+      font-family: var(--font-label);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .inline-code {
+      font-family: var(--font-label);
+      font-size: 0.9em;
+      background: var(--background);
+      border: var(--hairline);
+      border-radius: var(--space-xs);
+      padding: 0.1em 0.35em;
+      color: var(--primary);
+    }
+
+    .data-label {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      letter-spacing: var(--label-tracking);
+      text-transform: uppercase;
+      color: var(--on-surface-variant);
+      font-weight: 500;
+    }
+
+    /* Panels & Wells (Aurora treatments) */
+    .panel {
+      background: var(--panel-gradient);
+      border: var(--hairline);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-lg);
+    }
+
+    .well {
+      background: var(--background);
+      border: var(--hairline);
+      border-radius: var(--rounded);
+      padding: var(--space-md);
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--space-sm);
+      min-height: 44px;
+      padding: var(--space-sm) var(--space-md);
+      border-radius: var(--rounded);
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 500;
+      letter-spacing: 0.02em;
+      cursor: pointer;
+      border: var(--hairline-strong);
+      background: transparent;
+      color: var(--on-surface);
+      transition: background-color var(--dur-micro) var(--ease-out),
+                  border-color var(--dur-micro) var(--ease-out),
+                  color var(--dur-micro) var(--ease-out),
+                  transform var(--dur-micro) var(--ease-out);
+    }
+
+    .btn:hover:not(:disabled) {
+      background: var(--surface-container-high);
+      border-color: var(--primary);
+    }
+
+    .btn:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+
+    .btn:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: var(--on-primary);
+      border-color: var(--primary);
+      font-weight: 600;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--on-primary-container);
+      border-color: var(--on-primary-container);
+      color: var(--on-primary);
+    }
+
+    .btn-sage {
+      background: var(--sage-tint);
+      color: var(--tertiary);
+      border-color: var(--sage-border);
+    }
+
+    .btn-sage:hover:not(:disabled) {
+      background: color-mix(in srgb, var(--tertiary) 22%, transparent);
+    }
+
+    .btn-amber {
+      background: var(--amber-tint);
+      color: var(--warning);
+      border-color: var(--amber-border);
+    }
+
+    .btn-amber:hover:not(:disabled) {
+      background: color-mix(in srgb, var(--warning) 22%, transparent);
+    }
+
+    .btn-error {
+      background: var(--error-tint);
+      color: var(--error);
+      border-color: var(--error-border);
+    }
+
+    .btn-error:hover:not(:disabled) {
+      background: color-mix(in srgb, var(--error) 22%, transparent);
+    }
+
+    .btn.is-selected {
+      background: var(--cyan-tint);
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-sm);
+      align-items: center;
+    }
+
+    /* Status chips */
+    .status-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-xs);
+      border-radius: var(--rounded);
+      padding: 0.2rem var(--space-sm);
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 500;
+      border: 1px solid transparent;
+    }
+
+    .chip-cyan {
+      background: var(--cyan-tint);
+      color: var(--primary);
+      border-color: var(--cyan-border);
+    }
+
+    .chip-sage {
+      background: var(--sage-tint);
+      color: var(--tertiary);
+      border-color: var(--sage-border);
+    }
+
+    .chip-amber {
+      background: var(--amber-tint);
+      color: var(--warning);
+      border-color: var(--amber-border);
+    }
+
+    .chip-error {
+      background: var(--error-tint);
+      color: var(--error);
+      border-color: var(--error-border);
+    }
+
+    /* Hero */
+    .hero {
+      padding: var(--space-2xl) 0 var(--space-xl);
+      border-bottom: var(--hairline);
+      display: grid;
+      gap: var(--space-lg);
+    }
+
+    .hero-top {
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.9fr);
+      gap: var(--space-xl);
+      align-items: end;
+    }
+
+    .hero h1 {
+      font-size: var(--display-size);
+      line-height: 1.06;
+    }
+
+    .hero-lede {
+      font-size: var(--subhead-size);
+      line-height: 1.5;
+      color: var(--on-surface-variant);
+      margin-top: var(--space-md);
+    }
+
+    .hero-metrics {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--space-sm);
+    }
+
+    .metric-tile {
+      background: var(--panel-gradient);
+      border: var(--hairline);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-md);
+      display: grid;
+      gap: var(--space-xs);
+    }
+
+    .metric-value {
+      font-family: var(--font-headline);
+      font-size: 1.6rem;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: var(--heading-tracking);
+      color: var(--on-surface);
+    }
+
+    .metric-delta {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--tertiary);
+    }
+
+    .slide-index-grid {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: var(--space-sm);
+      padding-top: var(--space-sm);
+    }
+
+    .slide-jump {
+      text-align: left;
+      background: var(--surface-container-low);
+      border: var(--hairline);
+      border-radius: var(--rounded);
+      padding: var(--space-md);
+      color: var(--on-surface);
+      cursor: pointer;
+      display: grid;
+      gap: var(--space-xs);
+      min-height: 44px;
+      transition: border-color var(--dur-short) var(--ease-out),
+                  background-color var(--dur-short) var(--ease-out),
+                  transform var(--dur-short) var(--ease-out);
+    }
+
+    .slide-jump:hover {
+      border-color: var(--primary);
+      background: var(--surface-container);
+      transform: translateY(-2px);
+    }
+
+    .slide-jump-num {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--primary);
+    }
+
+    .slide-jump-title {
+      font-family: var(--font-headline);
+      font-size: 0.95rem;
+      font-weight: 600;
+      line-height: 1.25;
+      color: var(--on-surface);
+    }
+
+    /* Slide Sections */
+    .slide-section {
+      padding: var(--space-2xl) 0;
+      border-bottom: var(--hairline);
+      scroll-margin-top: var(--space-md);
+    }
+
+    .slide-header {
+      display: grid;
+      gap: var(--space-sm);
+      margin-bottom: var(--space-xl);
+      max-width: 72ch;
+    }
+
+    .slide-eyebrow {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-sm);
+    }
+
+    .slide-header h2 {
+      font-size: var(--headline-size);
+      line-height: 1.15;
+    }
+
+    /* ══ PIN CORE for Slide 1 Scrollytelling ═══════════════════════════════ */
+    .scrolly {
+      display: grid;
+      grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.85fr);
+      gap: var(--space-xl);
+      align-items: start;
+    }
+
+    .scrolly-graphic {
+      position: sticky;
+      top: 0;
+      min-height: 92vh;
+      display: grid;
+      align-content: center;
+      margin: 0;
+      padding: var(--space-md) 0;
+    }
+
+    .steps {
+      padding: 6vh 0 18vh;
+      display: grid;
+      gap: var(--space-lg);
+    }
+
+    .step {
+      min-height: 62vh;
+      display: grid;
+      align-content: center;
+    }
+
+    .step-card {
+      background: var(--panel-gradient);
+      border: var(--hairline);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-lg);
+      display: grid;
+      gap: var(--space-sm);
+      opacity: 0.48;
+      transform: translateY(8px);
+      transition: opacity var(--dur-long) var(--ease-out),
+                  transform var(--dur-long) var(--ease-out),
+                  border-color var(--dur-short) var(--ease-out);
+      cursor: pointer;
+    }
+
+    .step.is-active .step-card {
+      opacity: 1;
+      transform: none;
+      border-color: var(--primary);
+    }
+
+    .step-card h3 {
+      font-size: var(--subhead-size);
+      line-height: 1.25;
+    }
+
+    .code-snippet {
+      font-family: var(--font-label);
+      font-size: 0.8rem;
+      line-height: 1.5;
+      background: var(--background);
+      border: var(--hairline);
+      border-radius: var(--rounded);
+      padding: var(--space-sm) var(--space-md);
+      color: var(--on-surface);
+      overflow-x: auto;
+      white-space: pre;
+    }
+
+    /* SVG Flowchart & Interactive Diagrams */
+    .diagram-stage {
+      background: var(--panel-gradient);
+      border: var(--hairline);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-lg);
+      display: grid;
+      gap: var(--space-md);
+    }
+
+    .diagram-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: var(--space-sm);
+      padding-bottom: var(--space-sm);
+      border-bottom: var(--hairline);
+    }
+
+    .svg-box {
+      background: var(--background);
+      border: var(--hairline);
+      border-radius: var(--rounded);
+      padding: var(--space-sm);
+      min-height: 360px;
+      display: grid;
+      place-items: center;
+    }
+
+    .svg-box svg {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+
+    .flow-node rect,
+    .flow-node polygon {
+      fill: var(--surface-container);
+      stroke: var(--outline);
+      stroke-width: 1.5;
+      transition: fill var(--dur-short) var(--ease-out),
+                  stroke var(--dur-short) var(--ease-out),
+                  filter var(--dur-short) var(--ease-out);
+    }
+
+    .flow-node text {
+      fill: var(--on-surface);
+      font-family: var(--font-label);
+      font-size: 11px;
+    }
+
+    .flow-node .node-sub {
+      fill: var(--on-surface-variant);
+      font-size: 9.5px;
+    }
+
+    .flow-node.is-current rect,
+    .flow-node.is-current polygon {
+      fill: var(--primary-container);
+      stroke: var(--primary);
+      stroke-width: 2.5;
+    }
+
+    .flow-node.is-warn rect,
+    .flow-node.is-warn polygon {
+      fill: var(--amber-tint);
+      stroke: var(--warning);
+      stroke-width: 2.5;
+    }
+
+    .flow-node.is-ok rect,
+    .flow-node.is-ok polygon {
+      fill: var(--sage-tint);
+      stroke: var(--tertiary);
+      stroke-width: 2.5;
+    }
+
+    .flow-node.is-stop rect,
+    .flow-node.is-stop polygon {
+      fill: var(--error-tint);
+      stroke: var(--error);
+      stroke-width: 2.5;
+    }
+
+    .flow-edge {
+      fill: none;
+      stroke: var(--outline);
+      stroke-width: 1.5;
+      transition: stroke var(--dur-short) var(--ease-out),
+                  stroke-width var(--dur-short) var(--ease-out);
+    }
+
+    .flow-edge.is-active {
+      stroke: var(--primary);
+      stroke-width: 2.5;
+      stroke-dasharray: 6 4;
+      animation: dashFlow 1s linear infinite;
+    }
+
+    .flow-edge.is-ok {
+      stroke: var(--tertiary);
+      stroke-width: 2.5;
+    }
+
+    .flow-edge.is-warn {
+      stroke: var(--warning);
+      stroke-width: 2.5;
+    }
+
+    .flow-edge.is-stop {
+      stroke: var(--error);
+      stroke-width: 2.5;
+    }
+
+    @keyframes dashFlow {
+      to {
+        stroke-dashoffset: -20;
+      }
+    }
+
+    .state-registers {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: var(--space-xs);
+    }
+
+    .reg-cell {
+      background: var(--background);
+      border: var(--hairline);
+      border-radius: var(--rounded);
+      padding: var(--space-sm);
+      display: grid;
+      gap: 2px;
+    }
+
+    .reg-name {
+      font-family: var(--font-label);
+      font-size: 0.7rem;
+      color: var(--on-surface-variant);
+    }
+
+    .reg-val {
+      font-family: var(--font-label);
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--primary);
+    }
+
+    /* Slide 2: Scheduler FIFO vs EDF */
+    .split-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+      gap: var(--space-lg);
+      align-items: start;
+    }
+
+    .queue-cards {
+      display: grid;
+      gap: var(--space-sm);
+    }
+
+    .waiter-row {
+      background: var(--background);
+      border: var(--hairline);
+      border-radius: var(--rounded);
+      padding: var(--space-md);
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      gap: var(--space-md);
+      align-items: center;
+      transition: transform var(--dur-short) var(--ease-out),
+                  border-color var(--dur-short) var(--ease-out),
+                  background-color var(--dur-short) var(--ease-out);
+    }
+
+    .waiter-row.is-head {
+      border-color: var(--primary);
+      background: var(--cyan-tint);
+    }
+
+    .waiter-row.is-danger {
+      border-color: var(--error);
+      background: var(--error-tint);
+    }
+
+    .waiter-rank {
+      width: 34px;
+      height: 34px;
+      border-radius: var(--rounded);
+      display: grid;
+      place-items: center;
+      font-family: var(--font-label);
+      font-weight: 600;
+      font-size: 0.85rem;
+      background: var(--surface-container-high);
+      color: var(--on-surface);
+    }
+
+    .waiter-row.is-head .waiter-rank {
+      background: var(--primary);
+      color: var(--on-primary);
+    }
+
+    .deadline-track {
+      height: 8px;
+      background: var(--surface-container-high);
+      border-radius: var(--rounded-full);
+      overflow: hidden;
+      margin-top: var(--space-xs);
+    }
+
+    .deadline-fill {
+      height: 100%;
+      border-radius: var(--rounded-full);
+      background: var(--tertiary);
+      transition: width var(--dur-short) var(--ease-out),
+                  background-color var(--dur-short) var(--ease-out);
+    }
+
+    .deadline-fill.is-warn {
+      background: var(--warning);
+    }
+
+    .deadline-fill.is-danger {
+      background: var(--error);
+    }
+
+    /* Slide 3: Min-Heap */
+    .heap-controls-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+      gap: var(--space-sm);
+      align-items: end;
+    }
+
+    .field-group {
+      display: grid;
+      gap: var(--space-xs);
+    }
+
+    .field-group label {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--on-surface-variant);
+      text-transform: uppercase;
+      letter-spacing: var(--label-tracking);
+    }
+
+    .field-input {
+      min-height: 44px;
+      background: var(--background);
+      border: var(--hairline-strong);
+      border-radius: var(--rounded);
+      color: var(--on-surface);
+      padding: var(--space-sm) var(--space-md);
+      font-family: var(--font-label);
+      font-size: 0.9rem;
+      width: 100%;
+    }
+
+    .heap-array {
+      display: grid;
+      grid-template-columns: repeat(8, minmax(0, 1fr));
+      gap: var(--space-xs);
+    }
+
+    .heap-slot {
+      background: var(--background);
+      border: var(--hairline);
+      border-radius: var(--rounded);
+      padding: var(--space-sm) var(--space-xs);
+      text-align: center;
+      display: grid;
+      gap: 2px;
+      transition: border-color var(--dur-short) var(--ease-out),
+                  background-color var(--dur-short) var(--ease-out);
+    }
+
+    .heap-slot.is-filled {
+      background: var(--surface-container);
+    }
+
+    .heap-slot.is-root {
+      border-color: var(--tertiary);
+      background: var(--sage-tint);
+    }
+
+    .heap-slot.is-active {
+      border-color: var(--primary);
+      background: var(--cyan-tint);
+    }
+
+    .heap-slot.is-swapping {
+      border-color: var(--warning);
+      background: var(--amber-tint);
+    }
+
+    /* Slide 4: Cooldown & Broadcast */
+    .slider-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 90px;
+      gap: var(--space-md);
+      align-items: end;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--primary);
+      min-height: 44px;
+      cursor: pointer;
+    }
+
+    .thread-lanes {
+      display: grid;
+      gap: var(--space-sm);
+    }
+
+    .thread-lane {
+      background: var(--background);
+      border: var(--hairline);
+      border-radius: var(--rounded);
+      padding: var(--space-md);
+      display: grid;
+      grid-template-columns: 110px 1fr auto;
+      gap: var(--space-md);
+      align-items: center;
+      transition: border-color var(--dur-short) var(--ease-out),
+                  background-color var(--dur-short) var(--ease-out);
+    }
+
+    .thread-lane.state-running {
+      border-color: var(--tertiary);
+      background: var(--sage-tint);
+    }
+
+    .thread-lane.state-timedwait {
+      border-color: var(--warning);
+      background: var(--amber-tint);
+    }
+
+    .thread-lane.state-wakeup {
+      border-color: var(--primary);
+      background: var(--cyan-tint);
+    }
+
+    .cooldown-meter {
+      height: 12px;
+      background: var(--surface-container-high);
+      border-radius: var(--rounded-full);
+      overflow: hidden;
+      border: var(--hairline);
+    }
+
+    .cooldown-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--warning);
+      transition: width var(--dur-micro) linear, background-color var(--dur-short) var(--ease-out);
+    }
+
+    .cooldown-fill.is-ready {
+      background: var(--tertiary);
+    }
+
+    /* Slide 5: Global Architecture & Coffman */
+    .coffman-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--space-sm);
+    }
+
+    .coffman-card {
+      text-align: left;
+      background: var(--panel-gradient);
+      border: var(--hairline);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-md);
+      cursor: pointer;
+      display: grid;
+      gap: var(--space-xs);
+      color: var(--on-surface);
+      transition: border-color var(--dur-short) var(--ease-out),
+                  transform var(--dur-short) var(--ease-out);
+    }
+
+    .coffman-card:hover {
+      border-color: var(--primary);
+      transform: translateY(-2px);
+    }
+
+    .coffman-card.is-selected {
+      border-color: var(--primary);
+      background: var(--surface-container-high);
+    }
+
+    .coffman-card.is-broken {
+      border-color: var(--tertiary);
+    }
+
+    /* Log console */
+    .log-console {
+      background: var(--background);
+      border: var(--hairline);
+      border-radius: var(--rounded);
+      padding: var(--space-md);
+      font-family: var(--font-label);
+      font-size: 0.8rem;
+      line-height: 1.55;
+      color: var(--on-surface-variant);
+      max-height: 185px;
+      overflow-y: auto;
+    }
+
+    .log-line-new {
+      color: var(--on-surface);
+    }
+
+    /* Floating Slide Navigation Bar */
+    .slide-nav {
+      position: fixed;
+      bottom: var(--space-md);
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 40;
+      background: var(--scrim);
+      backdrop-filter: blur(10px);
+      border: var(--hairline-strong);
+      border-radius: var(--rounded-full);
+      padding: var(--space-xs) var(--space-sm);
+      display: flex;
+      align-items: center;
+      gap: var(--space-xs);
+      max-width: calc(100vw - 2rem);
+    }
+
+    .nav-dots {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .nav-dot {
+      min-width: 36px;
+      min-height: 36px;
+      border-radius: var(--rounded-full);
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--on-surface-variant);
+      font-family: var(--font-label);
+      font-size: 0.75rem;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      transition: background-color var(--dur-micro) var(--ease-out),
+                  color var(--dur-micro) var(--ease-out),
+                  border-color var(--dur-micro) var(--ease-out);
+    }
+
+    .nav-dot:hover {
+      background: var(--surface-container-high);
+      color: var(--on-surface);
+    }
+
+    .nav-dot.is-current {
+      background: var(--primary);
+      color: var(--on-primary);
+      font-weight: 600;
+    }
+
+    .nav-btn {
+      min-height: 36px;
+      padding: 0 var(--space-sm);
+      border-radius: var(--rounded-full);
+      border: var(--hairline);
+      background: var(--surface-container);
+      color: var(--on-surface);
+      font-family: var(--font-label);
+      font-size: 0.75rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .nav-btn:hover:not(:disabled) {
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+
+    .nav-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    /* Footer */
+    .site-footer {
+      padding: var(--space-2xl) 0 var(--space-3xl);
+      display: grid;
+      gap: var(--space-lg);
+    }
+
+    .ref-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9rem;
+    }
+
+    .ref-table th,
+    .ref-table td {
+      text-align: left;
+      padding: var(--space-sm) var(--space-md);
+      border-bottom: var(--hairline);
+      vertical-align: top;
+    }
+
+    .ref-table th {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      text-transform: uppercase;
+      letter-spacing: var(--label-tracking);
+      color: var(--on-surface-variant);
+    }
+
+    /* Responsive */
+    @media (max-width: 960px) {
+      .hero-top,
+      .scrolly,
+      .split-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .scrolly-graphic {
+        position: static;
+        min-height: auto;
+      }
+
+      .steps {
+        padding: var(--space-md) 0;
+      }
+
+      .step {
+        min-height: auto;
+      }
+
+      .slide-index-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 640px) {
+      .wrap {
+        padding: 0 var(--space-md);
+      }
+
+      .slide-index-grid,
+      .coffman-grid,
+      .heap-controls-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .state-registers {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .heap-array {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+
+      .thread-lane {
+        grid-template-columns: 1fr;
+        gap: var(--space-sm);
+      }
+
+      .nav-btn-label {
+        display: none;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <!-- HERO / PORTADA -->
+    <header class="hero" id="slide-0" data-slide="0">
+      <div class="hero-top">
+        <div>
+          <span class="data-label">Arquitectura de Concurrencia en C &middot; POSIX Threads</span>
+          <h1>Codexion: Sincronización sin Deadlock ni Burnout</h1>
+          <p class="hero-lede">
+            Recorrido interactivo paso a paso por el motor concurrente de <strong>Codexion</strong>:
+            cómo compiten <em>N</em> hilos coder por <em>N</em> dongles USB mediante colas de prioridad,
+            un Min-Heap binario propio, ventanas de enfriamiento y ruptura de espera circular.
+          </p>
+        </div>
+
+        <div class="hero-metrics" aria-label="Parámetros clave del sistema">
+          <div class="metric-tile">
+            <span class="data-label">Precisión de Monitor</span>
+            <span class="metric-value">&le; 10 ms</span>
+            <span class="metric-delta">Detección de burnout</span>
+          </div>
+          <div class="metric-tile">
+            <span class="data-label">Capacidad por Dongle</span>
+            <span class="metric-value">O(log N)</span>
+            <span class="metric-delta">Min-Heap en waiter_pool</span>
+          </div>
+          <div class="metric-tile">
+            <span class="data-label">Políticas</span>
+            <span class="metric-value">FIFO / EDF</span>
+            <span class="metric-delta">Arbitraje determinista</span>
+          </div>
+          <div class="metric-tile">
+            <span class="data-label">Prevención Coffman</span>
+            <span class="metric-value">min &rarr; max</span>
+            <span class="metric-delta">Orden total de índices</span>
+          </div>
+        </div>
+      </div>
+
+      <nav class="slide-index-grid" aria-label="Índice de diapositivas interactivas">
+        <button type="button" class="slide-jump" data-jump="1">
+          <span class="slide-jump-num">01 &middot; Scrollytelling</span>
+          <span class="slide-jump-title">Bucle while de dongle_acquire y cond_wait</span>
+        </button>
+        <button type="button" class="slide-jump" data-jump="2">
+          <span class="slide-jump-num">02 &middot; Comparador</span>
+          <span class="slide-jump-title">Cola del Scheduler: FIFO frente a EDF</span>
+        </button>
+        <button type="button" class="slide-jump" data-jump="3">
+          <span class="slide-jump-num">03 &middot; Laboratorio</span>
+          <span class="slide-jump-title">Min-Heap binario: push, pop y peek</span>
+        </button>
+        <button type="button" class="slide-jump" data-jump="4">
+          <span class="slide-jump-num">04 &middot; Temporización</span>
+          <span class="slide-jump-title">Broadcast, cooldown y timedwait</span>
+        </button>
+        <button type="button" class="slide-jump" data-jump="5">
+          <span class="slide-jump-num">05 &middot; Topología</span>
+          <span class="slide-jump-title">Arquitectura global y condiciones de Coffman</span>
+        </button>
+      </nav>
+    </header>
+
+    <!-- DIAPOSITIVA 1: DONGLE_ACQUIRE SCROLLYTELLING -->
+    <section class="slide-section" id="slide-1" data-slide="1" aria-labelledby="title-slide-1">
+      <div class="slide-header">
+        <div class="slide-eyebrow">
+          <span class="status-chip chip-cyan">Diapositiva 01 / 05</span>
+          <span class="data-label">dongle_acquire.c &middot; Bucle de adquisición segura</span>
+        </div>
+        <h2 id="title-slide-1">Un único encolamiento y un bucle <code class="inline-code">while</code> inmune a despertares espurios</h2>
+        <p>
+          Desplázate por los cinco pasos o elige un escenario de ejecución para ver cómo
+          <code class="inline-code">dongle_acquire</code> combina un mutex por dongle, un encolamiento único
+          (<code class="inline-code">enq</code>) y dos primitivas de espera condicional (<code class="inline-code">pthread_cond_wait</code> y <code class="inline-code">pthread_cond_timedwait</code>).
+        </p>
+      </div>
+
+      <div class="scrolly">
+        <figure class="scrolly-graphic">
+          <div class="diagram-stage">
+            <div class="diagram-toolbar">
+              <div>
+                <span class="data-label">Escenarios de flujo interactivo</span>
+                <div class="btn-row" style="margin-top: var(--space-xs);">
+                  <button type="button" class="btn is-selected" data-acq-scenario="happy">Camino feliz</button>
+                  <button type="button" class="btn" data-acq-scenario="wait">No es cabeza &rarr; wait</button>
+                  <button type="button" class="btn" data-acq-scenario="cooldown">En cooldown &rarr; timedwait</button>
+                  <button type="button" class="btn" data-acq-scenario="stop">Parada sim-&gt;stop</button>
+                </div>
+              </div>
+              <div class="btn-row">
+                <button type="button" class="btn btn-sage" id="acq-play-btn" aria-label="Reproducir o pausar flujo de dongle_acquire">Reproducir</button>
+                <button type="button" class="btn" id="acq-prev-btn" aria-label="Paso anterior de dongle_acquire">Anterior</button>
+                <button type="button" class="btn btn-primary" id="acq-next-btn" aria-label="Siguiente paso de dongle_acquire">Siguiente paso</button>
+              </div>
+            </div>
+
+            <div class="svg-box">
+              <svg id="acq-svg" viewBox="0 0 640 430" role="img" aria-label="Diagrama de flujo interactivo de dongle_acquire">
+                <defs>
+                  <marker id="arrow-acq" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                    <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--outline)"></path>
+                  </marker>
+                  <marker id="arrow-acq-active" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                    <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--primary)"></path>
+                  </marker>
+                  <marker id="arrow-acq-ok" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                    <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--tertiary)"></path>
+                  </marker>
+                  <marker id="arrow-acq-warn" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                    <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--warning)"></path>
+                  </marker>
+                  <marker id="arrow-acq-stop" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                    <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--error)"></path>
+                  </marker>
+                </defs>
+
+                <!-- Edges -->
+                <path id="edge-lock-while" class="flow-edge" d="M 180 46 L 180 74" marker-end="url(#arrow-acq)"></path>
+                <path id="edge-while-stop" class="flow-edge" d="M 285 104 L 455 104" marker-end="url(#arrow-acq)"></path>
+                <path id="edge-while-enq" class="flow-edge" d="M 180 134 L 180 162" marker-end="url(#arrow-acq)"></path>
+                <path id="edge-enq-peek" class="flow-edge" d="M 180 212 L 180 242" marker-end="url(#arrow-acq)"></path>
+                <path id="edge-peek-wait" class="flow-edge" d="M 285 276 L 430 276" marker-end="url(#arrow-acq)"></path>
+                <path id="edge-wait-loop" class="flow-edge" d="M 525 250 L 525 186 L 62 186 L 62 104 L 82 104" marker-end="url(#arrow-acq)"></path>
+                <path id="edge-peek-cool" class="flow-edge" d="M 180 310 L 180 338" marker-end="url(#arrow-acq)"></path>
+                <path id="edge-cool-timed" class="flow-edge" d="M 285 370 L 430 370" marker-end="url(#arrow-acq)"></path>
+                <path id="edge-timed-loop" class="flow-edge" d="M 595 370 L 622 370 L 622 22 L 38 22 L 38 104 L 82 104" marker-end="url(#arrow-acq)"></path>
+                <path id="edge-cool-take" class="flow-edge" d="M 180 400 L 180 416 L 365 416" marker-end="url(#arrow-acq)"></path>
+
+                <!-- Nodes -->
+                <g class="flow-node" id="node-lock">
+                  <rect x="75" y="10" width="210" height="36" rx="6"></rect>
+                  <text x="180" y="27" text-anchor="middle">enq = 0; mutex_lock(&amp;d-&gt;mutex)</text>
+                  <text x="180" y="40" text-anchor="middle" class="node-sub">Protege estado y heap del dongle</text>
+                </g>
+
+                <g class="flow-node" id="node-while">
+                  <polygon points="180,74 288,104 180,134 72,104"></polygon>
+                  <text x="180" y="102" text-anchor="middle">while (!stop &amp;&amp; enq &gt;= 0)</text>
+                  <text x="180" y="116" text-anchor="middle" class="node-sub">Reevalúa tras cada despertar</text>
+                </g>
+
+                <g class="flow-node" id="node-stop">
+                  <rect x="455" y="82" width="160" height="44" rx="6"></rect>
+                  <text x="535" y="101" text-anchor="middle">mutex_unlock(&amp;d-&gt;mutex)</text>
+                  <text x="535" y="116" text-anchor="middle" class="node-sub">return false (parada / error)</text>
+                </g>
+
+                <g class="flow-node" id="node-enq">
+                  <rect x="80" y="162" width="200" height="50" rx="6"></rect>
+                  <text x="180" y="182" text-anchor="middle">enqueue_waiter(..., &amp;enq)</text>
+                  <text x="180" y="198" text-anchor="middle" class="node-sub">Si enq == 0: sched_push &rarr; enq = 1</text>
+                </g>
+
+                <g class="flow-node" id="node-peek">
+                  <polygon points="180,242 292,276 180,310 68,276"></polygon>
+                  <text x="180" y="273" text-anchor="middle">head == coder &amp;&amp; avail?</text>
+                  <text x="180" y="288" text-anchor="middle" class="node-sub">sched_peek(&amp;d-&gt;waiters)</text>
+                </g>
+
+                <g class="flow-node" id="node-wait">
+                  <rect x="430" y="250" width="190" height="52" rx="6"></rect>
+                  <text x="525" y="271" text-anchor="middle">pthread_cond_wait</text>
+                  <text x="525" y="287" text-anchor="middle" class="node-sub">Libera mutex y espera broadcast</text>
+                </g>
+
+                <g class="flow-node" id="node-cool">
+                  <polygon points="180,338 288,370 180,402 72,370"></polygon>
+                  <text x="180" y="367" text-anchor="middle">now &gt;= cooldown_until?</text>
+                  <text x="180" y="382" text-anchor="middle" class="node-sub">wait_cooldown(d, aux_now_ms())</text>
+                </g>
+
+                <g class="flow-node" id="node-timed">
+                  <rect x="430" y="344" width="168" height="52" rx="6"></rect>
+                  <text x="514" y="365" text-anchor="middle">cond_timedwait(&amp;ts)</text>
+                  <text x="514" y="381" text-anchor="middle" class="node-sub">Espera fin de cooldown</text>
+                </g>
+
+                <g class="flow-node" id="node-take">
+                  <rect x="365" y="400" width="250" height="28" rx="6"></rect>
+                  <text x="490" y="418" text-anchor="middle">take_dongle(): pop + unlock + log_state</text>
+                </g>
+
+                <!-- Edge labels -->
+                <text x="355" y="96" fill="var(--error)" font-family="var(--font-label)" font-size="10">stop == 1</text>
+                <text x="192" y="152" fill="var(--tertiary)" font-family="var(--font-label)" font-size="10">sí</text>
+                <text x="342" y="268" fill="var(--warning)" font-family="var(--font-label)" font-size="10">no (esperar)</text>
+                <text x="192" y="328" fill="var(--tertiary)" font-family="var(--font-label)" font-size="10">sí</text>
+                <text x="336" y="362" fill="var(--warning)" font-family="var(--font-label)" font-size="10">no (cooldown)</text>
+                <text x="235" y="412" fill="var(--tertiary)" font-family="var(--font-label)" font-size="10">listo</text>
+              </svg>
+            </div>
+
+            <div class="state-registers" aria-label="Estado de variables en dongle_acquire">
+              <div class="reg-cell">
+                <span class="reg-name">enq</span>
+                <span class="reg-val" id="reg-enq">0</span>
+              </div>
+              <div class="reg-cell">
+                <span class="reg-name">d-&gt;available</span>
+                <span class="reg-val" id="reg-avail">1</span>
+              </div>
+              <div class="reg-cell">
+                <span class="reg-name">head-&gt;coder_id</span>
+                <span class="reg-val" id="reg-head">&mdash;</span>
+              </div>
+              <div class="reg-cell">
+                <span class="reg-name">cooldown_until</span>
+                <span class="reg-val" id="reg-cool">0 ms</span>
+              </div>
+              <div class="reg-cell">
+                <span class="reg-name">sim-&gt;stop</span>
+                <span class="reg-val" id="reg-stop">0</span>
+              </div>
+            </div>
+
+            <div class="well" id="acq-narrator">
+              <span class="data-label">Paso activo</span>
+              <p id="acq-narrator-text" style="margin-top: var(--space-xs); color: var(--on-surface);">
+                Inicialización: el hilo fija <code>enq = 0</code> y adquiere <code>&amp;d-&gt;mutex</code> antes de entrar al bucle.
+              </p>
+            </div>
+          </div>
+        </figure>
+
+        <div class="steps" id="steps"></div>
+      </div>
+    </section>
+
+    <!-- DIAPOSITIVA 2: SCHEDULER FIFO VS EDF -->
+    <section class="slide-section" id="slide-2" data-slide="2" aria-labelledby="title-slide-2">
+      <div class="slide-header">
+        <div class="slide-eyebrow">
+          <span class="status-chip chip-cyan">Diapositiva 02 / 05</span>
+          <span class="data-label">sched_heap.c &middot; sched_less(sim, a, b)</span>
+        </div>
+        <h2 id="title-slide-2">Arbitraje de peticiones: orden de llegada (<code class="inline-code">FIFO</code>) frente a urgencia (<code class="inline-code">EDF</code>)</h2>
+        <p>
+          Cada petición guardada en <code class="inline-code">t_waiter</code> congela tres claves inmutables:
+          <code class="inline-code">seq</code> (orden de entrada), <code class="inline-code">deadline</code> (<code class="inline-code">last_compile_start + t_burnout</code>) y <code class="inline-code">coder_id</code>.
+          Alterna entre políticas para observar cómo una cola <code class="inline-code">FIFO</code> puede dejar quemar a un coder crítico mientras <code class="inline-code">EDF</code> preserva la vivacidad.
+        </p>
+      </div>
+
+      <div class="split-grid">
+        <div class="diagram-stage">
+          <div class="diagram-toolbar">
+            <div class="btn-row">
+              <button type="button" class="btn is-selected" id="sched-mode-fifo">Política FIFO (seq)</button>
+              <button type="button" class="btn" id="sched-mode-edf">Política EDF (deadline &rarr; id)</button>
+            </div>
+            <div class="btn-row">
+              <button type="button" class="btn btn-amber" id="sched-inject-btn">Inyectar Coder #4 urgente</button>
+              <button type="button" class="btn btn-primary" id="sched-grant-btn">Conceder dongle (pop)</button>
+              <button type="button" class="btn" id="sched-reset-btn">Reiniciar cola</button>
+            </div>
+          </div>
+
+          <div class="well" style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--space-sm);">
+            <div>
+              <span class="data-label">Reloj simulado actual</span>
+              <div class="mono" style="font-size: 1.25rem; color: var(--on-surface);" id="sched-clock">t = 520 ms</div>
+            </div>
+            <div>
+              <span class="data-label">Regla activa en sched_less()</span>
+              <div class="mono" style="font-size: 0.85rem; color: var(--primary);" id="sched-rule-text">return (a-&gt;seq &lt; b-&gt;seq);</div>
+            </div>
+            <div id="sched-status-badge" class="status-chip chip-sage">Sin burnout</div>
+          </div>
+
+          <div class="queue-cards" id="sched-queue-list" aria-live="polite"></div>
+        </div>
+
+        <aside class="panel" style="display: grid; gap: var(--space-md);">
+          <span class="data-label">Implementación exacta en C</span>
+          <pre class="code-snippet">static bool sched_less(t_sim *sim, t_waiter *a, t_waiter *b)
+{
+    if (sim-&gt;args.scheduler == FIFO)
+        return (a-&gt;seq &lt; b-&gt;seq);
+    if (a-&gt;deadline != b-&gt;deadline)
+        return (a-&gt;deadline &lt; b-&gt;deadline);
+    return (a-&gt;coder_id &lt; b-&gt;coder_id);
+}</pre>
+
+          <div class="well" style="display: grid; gap: var(--space-sm);">
+            <h3 style="font-size: 1rem;">¿Por qué el desempate <code class="inline-code">coder_id</code>?</h3>
+            <p style="font-size: 0.92rem;">
+              En el arranque (<code class="inline-code">t = 0</code>) o con parámetros simétricos, varios coders
+              comparten exactamente el mismo <code class="inline-code">deadline</code>. El desempate por
+              <code class="inline-code">a-&gt;coder_id &lt; b-&gt;coder_id</code> garantiza un orden total estricto y determinista en el heap.
+            </p>
+          </div>
+
+          <div class="well" style="display: grid; gap: var(--space-sm);">
+            <h3 style="font-size: 1rem;">Claves inmutables</h3>
+            <p style="font-size: 0.92rem;">
+              <code class="inline-code">enqueue_waiter</code> calcula <code class="inline-code">seq</code> y <code class="inline-code">deadline</code>
+              bajo <code class="inline-code">sim-&gt;state_mutex</code> una sola vez antes de llamar a <code class="inline-code">sched_push</code>.
+              Así nunca muta la prioridad de un nodo ya dentro del árbol.
+            </p>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- DIAPOSITIVA 3: OPERACIONES DEL MIN-HEAP -->
+    <section class="slide-section" id="slide-3" data-slide="3" aria-labelledby="title-slide-3">
+      <div class="slide-header">
+        <div class="slide-eyebrow">
+          <span class="status-chip chip-cyan">Diapositiva 03 / 05</span>
+          <span class="data-label">scheduler.c &amp; sched_heap.c &middot; Cola de prioridad sin stdlib</span>
+        </div>
+        <h2 id="title-slide-3">Operaciones del Min-Heap binario: <code class="inline-code">sched_push</code>, <code class="inline-code">sched_peek</code> y <code class="inline-code">sched_pop</code></h2>
+        <p>
+          Codexion prohíbe colas de prioridad externas: cada dongle gestiona un slice contiguo de <code class="inline-code">waiter_pool</code>
+          con capacidad <code class="inline-code">N</code>. Prueba insertar y extraer elementos para observar en sincronía el árbol binario y el arreglo en memoria.
+        </p>
+      </div>
+
+      <div class="diagram-stage">
+        <div class="diagram-toolbar">
+          <div class="heap-controls-grid">
+            <div class="field-group">
+              <label for="heap-coder-input">coder_id (1–8)</label>
+              <input class="field-input" type="number" id="heap-coder-input" min="1" max="8" value="5">
+            </div>
+            <div class="field-group">
+              <label for="heap-deadline-input">deadline (ms)</label>
+              <input class="field-input" type="number" id="heap-deadline-input" min="100" max="2000" step="20" value="440">
+            </div>
+            <div class="btn-row">
+              <button type="button" class="btn btn-primary" id="heap-push-btn">sched_push()</button>
+              <button type="button" class="btn btn-sage" id="heap-peek-btn">sched_peek()</button>
+              <button type="button" class="btn btn-amber" id="heap-pop-btn">sched_pop()</button>
+              <button type="button" class="btn" id="heap-reset-btn">Reiniciar</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="split-grid">
+          <div class="svg-box" style="min-height: 320px;">
+            <svg id="heap-svg" viewBox="0 0 560 310" role="img" aria-label="Árbol binario Min-Heap interactivo"></svg>
+          </div>
+
+          <div style="display: grid; gap: var(--space-md);">
+            <div>
+              <span class="data-label">Memoria contigua: d-&gt;waiters.items[0..7]</span>
+              <div class="heap-array" id="heap-array-view" style="margin-top: var(--space-xs);"></div>
+            </div>
+
+            <div class="well" style="display: grid; gap: var(--space-xs);">
+              <span class="data-label">Traza de índices (sched_up / sched_down)</span>
+              <div class="log-console" id="heap-log" aria-live="polite"></div>
+            </div>
+
+            <div class="well" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-sm);">
+              <div>
+                <span class="data-label">push</span>
+                <div class="mono" style="color: var(--primary);">O(log N)</div>
+                <span style="font-size: 0.78rem; color: var(--on-surface-variant);">parent = (i - 1) / 2</span>
+              </div>
+              <div>
+                <span class="data-label">peek</span>
+                <div class="mono" style="color: var(--tertiary);">O(1)</div>
+                <span style="font-size: 0.78rem; color: var(--on-surface-variant);">&amp;items[0] sin pop</span>
+              </div>
+              <div>
+                <span class="data-label">pop</span>
+                <div class="mono" style="color: var(--warning);">O(log N)</div>
+                <span style="font-size: 0.78rem; color: var(--on-surface-variant);">left = 2i + 1, right = 2i + 2</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- DIAPOSITIVA 4: SINCRONIZACIÓN DE DONGLES Y COOLDOWN -->
+    <section class="slide-section" id="slide-4" data-slide="4" aria-labelledby="title-slide-4">
+      <div class="slide-header">
+        <div class="slide-eyebrow">
+          <span class="status-chip chip-cyan">Diapositiva 04 / 05</span>
+          <span class="data-label">dongle.c &amp; wait_cooldown() &middot; Broadcast y ventana de enfriamiento</span>
+        </div>
+        <h2 id="title-slide-4">Por qué <code class="inline-code">dongle_release</code> usa <code class="inline-code">broadcast</code> y cómo espera el cooldown sin busy-wait</h2>
+        <p>
+          La variable de condición <code class="inline-code">d-&gt;cond</code> no conoce la prioridad de nuestro Min-Heap.
+          Por eso <code class="inline-code">dongle_release</code> despierta a todos los hilos (<code class="inline-code">pthread_cond_broadcast</code>):
+          solo la cabeza real del heap entra en <code class="inline-code">pthread_cond_timedwait</code> hasta superar <code class="inline-code">cooldown_until</code>.
+        </p>
+      </div>
+
+      <div class="split-grid">
+        <div class="diagram-stage">
+          <div class="diagram-toolbar">
+            <div class="slider-row" style="flex: 1;">
+              <div class="field-group">
+                <label for="cool-slider">dongle_cooldown (ms)</label>
+                <input type="range" id="cool-slider" min="0" max="300" step="25" value="150">
+              </div>
+              <div class="field-group">
+                <label for="cool-number">Valor</label>
+                <input class="field-input" type="number" id="cool-number" min="0" max="300" step="25" value="150">
+              </div>
+            </div>
+            <div class="btn-row">
+              <button type="button" class="btn btn-primary" id="cool-step-btn">Avanzar fase</button>
+              <button type="button" class="btn" id="cool-reset-btn">Reiniciar</button>
+            </div>
+          </div>
+
+          <div class="well" style="display: grid; gap: var(--space-sm);">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+              <span class="data-label">Estado de Dongle #0</span>
+              <span class="mono" id="cool-phase-label" style="color: var(--primary);">Fase 1/5: Coder #1 compilando</span>
+            </div>
+            <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-sm);">
+              <div>
+                <span class="reg-name">available / holder</span>
+                <div class="mono" id="cool-avail-val" style="color: var(--on-surface);">0 / Coder #1</div>
+              </div>
+              <div>
+                <span class="reg-name">now vs cooldown_until</span>
+                <div class="mono" id="cool-timer-val" style="color: var(--warning);">t = 200 ms / 0 ms</div>
+              </div>
+              <div>
+                <span class="reg-name">head en Min-Heap</span>
+                <div class="mono" id="cool-head-val" style="color: var(--tertiary);">Coder #3 (EDF)</div>
+              </div>
+            </div>
+            <div class="cooldown-meter" aria-label="Progreso de enfriamiento del dongle">
+              <div class="cooldown-fill" id="cool-meter-bar"></div>
+            </div>
+          </div>
+
+          <div class="thread-lanes" id="cool-lanes"></div>
+        </div>
+
+        <aside class="panel" style="display: grid; gap: var(--space-md);">
+          <span class="data-label">dongle_release() y wait_cooldown()</span>
+          <pre class="code-snippet">void dongle_release(t_sim *sim, t_dongle *d)
+{
+    long long now = aux_now_ms();
+    pthread_mutex_lock(&amp;d-&gt;mutex);
+    d-&gt;available = 1;
+    d-&gt;holder = -1;
+    d-&gt;cooldown_until = now + sim-&gt;args.cooldown;
+    pthread_cond_broadcast(&amp;d-&gt;cond);
+    pthread_mutex_unlock(&amp;d-&gt;mutex);
+}</pre>
+
+          <div class="well" style="display: grid; gap: var(--space-xs);">
+            <h3 style="font-size: 1rem;">¿Por qué no <code class="inline-code">pthread_cond_signal</code>?</h3>
+            <p style="font-size: 0.92rem;">
+              <code class="inline-code">pthread_cond_signal</code> despierta un único hilo arbitrario según el planificador del kernel.
+              Si despertara a Coder #2 en lugar de Coder #3 (cabeza EDF), Coder #2 vería <code class="inline-code">head != coder_id</code> y volvería a dormir:
+              nadie tomaría el dongle y el sistema quedaría colgado (<em>lost wakeup</em>).
+            </p>
+          </div>
+
+          <div class="well" style="display: grid; gap: var(--space-xs);">
+            <h3 style="font-size: 1rem;">Ventana de <code class="inline-code">timedwait</code> sin pérdida de CPU</h3>
+            <p style="font-size: 0.92rem;">
+              Cuando <code class="inline-code">now &lt; d-&gt;cooldown_until</code>, la cabeza del heap convierte el timestamp a
+              <code class="inline-code">struct timespec</code> mediante <code class="inline-code">aux_ms_to_ts</code> y duerme en el kernel con
+              <code class="inline-code">pthread_cond_timedwait</code>, despertando justo al expirar el cooldown o inmediatamente ante <code class="inline-code">sim-&gt;stop</code>.
+            </p>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- DIAPOSITIVA 5: ARQUITECTURA GLOBAL Y CONDICIONES DE COFFMAN -->
+    <section class="slide-section" id="slide-5" data-slide="5" aria-labelledby="title-slide-5">
+      <div class="slide-header">
+        <div class="slide-eyebrow">
+          <span class="status-chip chip-cyan">Diapositiva 05 / 05</span>
+          <span class="data-label">dongle_pair.c &amp; sim.h &middot; Prevención de Deadlock</span>
+        </div>
+        <h2 id="title-slide-5">Arquitectura global y ruptura de las condiciones de Coffman mediante <code class="inline-code">pick_order</code></h2>
+        <p>
+          Si cada coder pidiera siempre su dongle izquierdo y luego el derecho, todos podrían quedar bloqueados en un ciclo cerrado.
+          Compara la topología circular ingenua frente al orden total ascendente de índices en <code class="inline-code">dongle_pair.c</code>,
+          incluido el caso borde <code class="inline-code">N == 1</code>.
+        </p>
+      </div>
+
+      <div class="split-grid">
+        <div class="diagram-stage">
+          <div class="diagram-toolbar">
+            <div class="btn-row">
+              <button type="button" class="btn is-selected" data-arch-n="4">N = 4 coders</button>
+              <button type="button" class="btn" data-arch-n="5">N = 5 coders</button>
+              <button type="button" class="btn" data-arch-n="1">N = 1 (caso borde)</button>
+            </div>
+            <div class="btn-row">
+              <button type="button" class="btn btn-error" id="arch-mode-naive">Ingenuo (left &rarr; right)</button>
+              <button type="button" class="btn btn-sage is-selected" id="arch-mode-total">pick_order (min &rarr; max)</button>
+            </div>
+          </div>
+
+          <div class="svg-box" style="min-height: 370px;">
+            <svg id="arch-svg" viewBox="0 0 560 360" role="img" aria-label="Simulador de mesa circular y grafo de espera de Codexion"></svg>
+          </div>
+
+          <div class="btn-row" style="justify-content: space-between;">
+            <button type="button" class="btn btn-primary" id="arch-sim-btn">Simular adquisición simultánea</button>
+            <span class="status-chip chip-sage" id="arch-result-chip">Sin espera circular</span>
+          </div>
+
+          <div class="well" id="arch-explain">
+            <span class="data-label">Diagnóstico topológico</span>
+            <p id="arch-explain-text" style="margin-top: var(--space-xs); color: var(--on-surface);">
+              Con <code>pick_order()</code>, el Coder #4 (entre Dongle 3 y Dongle 0) solicita primero el índice 0. Al compartir el primer recurso con Coder #1, la espera circular es matemáticamente imposible.
+            </p>
+          </div>
+        </div>
+
+        <div style="display: grid; gap: var(--space-md);">
+          <div>
+            <span class="data-label">Las 4 condiciones de Coffman (pulsa para inspeccionar)</span>
+            <div class="coffman-grid" style="margin-top: var(--space-sm);">
+              <button type="button" class="coffman-card is-selected" data-coffman="mutual">
+                <span class="status-chip chip-amber">Se mantiene</span>
+                <h3 style="font-size: 1rem;">1. Exclusión Mutua</h3>
+                <span style="font-size: 0.85rem; color: var(--on-surface-variant);">d-&gt;available y d-&gt;mutex</span>
+              </button>
+              <button type="button" class="coffman-card" data-coffman="hold">
+                <span class="status-chip chip-amber">Mitigada en stop</span>
+                <h3 style="font-size: 1rem;">2. Retención y Espera</h3>
+                <span style="font-size: 0.85rem; color: var(--on-surface-variant);">Rollback en acquire_pair</span>
+              </button>
+              <button type="button" class="coffman-card" data-coffman="nopreempt">
+                <span class="status-chip chip-amber">Se mantiene</span>
+                <h3 style="font-size: 1rem;">3. No Apropiación</h3>
+                <span style="font-size: 0.85rem; color: var(--on-surface-variant);">Liberación tras t_compile</span>
+              </button>
+              <button type="button" class="coffman-card is-broken" data-coffman="circular">
+                <span class="status-chip chip-sage">Condición rota</span>
+                <h3 style="font-size: 1rem;">4. Espera Circular</h3>
+                <span style="font-size: 0.85rem; color: var(--on-surface-variant);">pick_order(first &lt; second)</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="panel" id="coffman-detail-panel" style="display: grid; gap: var(--space-sm);">
+            <span class="data-label" id="coffman-detail-label">Condición 1 &middot; Exclusión Mutua</span>
+            <h3 id="coffman-detail-title" style="font-size: 1.15rem;">Un dongle físico pertenece a un único coder a la vez</h3>
+            <p id="coffman-detail-body" style="font-size: 0.94rem;">
+              Cada <code>t_dongle</code> encapsula un <code>pthread_mutex_t mutex</code> y el entero <code>available</code>. No puede romperse esta condición porque dos hilos no pueden compilar con el mismo dongle USB simultáneamente.
+            </p>
+            <pre class="code-snippet" id="coffman-detail-code">static void pick_order(t_coder *coder, int *first, int *second)
+{
+    *first = coder-&gt;left;
+    *second = coder-&gt;right;
+    if (*second &lt; *first)
+    {
+        *first = coder-&gt;right;
+        *second = coder-&gt;left;
+    }
+}</pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- RESUMEN DE PRIMITIVAS -->
+    <footer class="site-footer">
+      <div style="display: grid; gap: var(--space-xs);">
+        <span class="data-label">Mapa de sincronización en sim.h</span>
+        <h2 style="font-size: var(--subhead-size);">Primitivas POSIX y responsabilidades</h2>
+      </div>
+
+      <div class="panel" style="padding: 0; overflow-x: auto;">
+        <table class="ref-table">
+          <thead>
+            <tr>
+              <th>Primitiva</th>
+              <th>Ubicación</th>
+              <th>Qué protege / coordina</th>
+              <th>Protocolo clave</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>d-&gt;mutex</code> + <code>d-&gt;cond</code></td>
+              <td><code>t_dongle</code> (<code>dongle.c</code>)</td>
+              <td><code>available</code>, <code>holder</code>, <code>cooldown_until</code> y Min-Heap <code>waiters</code></td>
+              <td><code>broadcast</code> al liberar; <code>timedwait</code> para cooldown</td>
+            </tr>
+            <tr>
+              <td><code>state_mutex</code> + <code>state_cond</code></td>
+              <td><code>t_sim</code> (<code>sim.h</code>)</td>
+              <td><code>stop</code>, <code>next_seq</code>, <code>last_compile_start</code> y espera de <code>N == 1</code></td>
+              <td>Monitor despierta por <code>timedwait</code> y detecta burnout &le; 10 ms</td>
+            </tr>
+            <tr>
+              <td><code>log_mutex</code></td>
+              <td><code>t_sim</code> (<code>log.c</code>)</td>
+              <td>Serialización de salida en stdout vía <code>write(1, ...)</code></td>
+              <td>Evita líneas entrelazadas entre hilos concurrentes</td>
+            </tr>
+            <tr>
+              <td><code>pick_order()</code></td>
+              <td><code>dongle_pair.c</code></td>
+              <td>Adquisición ordenada (<code>min &rarr; max</code>) y liberación inversa</td>
+              <td>Rompe la 4.ª condición de Coffman (espera circular)</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p style="font-size: 0.85rem;">
+        Fuentes: Codexion Subject v1.5, Plan de Implementación Codexion, y módulos en C
+        <code>sim.h</code>, <code>dongle_acquire.c</code>, <code>dongle.c</code>, <code>dongle_pair.c</code>, <code>scheduler.c</code> y <code>sched_heap.c</code>.
+      </p>
+    </footer>
+  </div>
+
+  <!-- BARRA DE NAVEGACIÓN POR DIAPOSITIVAS -->
+  <nav class="slide-nav" aria-label="Navegación entre diapositivas">
+    <button type="button" class="nav-btn" id="nav-prev-slide" aria-label="Diapositiva anterior">
+      &larr; <span class="nav-btn-label">Anterior</span>
+    </button>
+    <div class="nav-dots" id="nav-dots">
+      <button type="button" class="nav-dot is-current" data-slide-target="0" aria-label="Portada">0</button>
+      <button type="button" class="nav-dot" data-slide-target="1" aria-label="Diapositiva 1: dongle_acquire">1</button>
+      <button type="button" class="nav-dot" data-slide-target="2" aria-label="Diapositiva 2: Scheduler FIFO vs EDF">2</button>
+      <button type="button" class="nav-dot" data-slide-target="3" aria-label="Diapositiva 3: Min-Heap">3</button>
+      <button type="button" class="nav-dot" data-slide-target="4" aria-label="Diapositiva 4: Cooldown y broadcast">4</button>
+      <button type="button" class="nav-dot" data-slide-target="5" aria-label="Diapositiva 5: Arquitectura y Coffman">5</button>
+    </div>
+    <button type="button" class="nav-btn" id="nav-next-slide" aria-label="Siguiente diapositiva">
+      <span class="nav-btn-label">Siguiente</span> &rarr;
+    </button>
+  </nav>
+
+  <script>
+    (function () {
+      'use strict';
+
+      /* =====================================================================
+         NAVEGACIÓN POR DIAPOSITIVAS / SECCIONES
+         ===================================================================== */
+      let currentSlide = 0;
+      const totalSlides = 6;
+
+      function goToSlide(index) {
+        const clamped = Math.max(0, Math.min(totalSlides - 1, index));
+        const target = document.getElementById(`slide-${clamped}`);
+        if (target) {
+          target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          setActiveSlideIndicator(clamped);
+        }
+      }
+
+      function setActiveSlideIndicator(index) {
+        currentSlide = index;
+        const dots = document.querySelectorAll('.nav-dot');
+        dots.forEach((dot) => {
+          const val = Number(dot.dataset.slideTarget);
+          dot.classList.toggle('is-current', val === index);
+        });
+        const prevBtn = document.getElementById('nav-prev-slide');
+        const nextBtn = document.getElementById('nav-next-slide');
+        if (prevBtn) prevBtn.disabled = index <= 0;
+        if (nextBtn) nextBtn.disabled = index >= totalSlides - 1;
+      }
+
+      document.querySelectorAll('[data-jump]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          goToSlide(Number(btn.dataset.jump));
+        });
+      });
+
+      document.querySelectorAll('[data-slide-target]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          goToSlide(Number(btn.dataset.slideTarget));
+        });
+      });
+
+      const navPrev = document.getElementById('nav-prev-slide');
+      const navNext = document.getElementById('nav-next-slide');
+      if (navPrev) navPrev.addEventListener('click', () => goToSlide(currentSlide - 1));
+      if (navNext) navNext.addEventListener('click', () => goToSlide(currentSlide + 1));
+
+      document.addEventListener('keydown', (e) => {
+        const tag = document.activeElement ? document.activeElement.tagName : '';
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+        if (e.key === 'PageDown') {
+          e.preventDefault();
+          goToSlide(currentSlide + 1);
+        } else if (e.key === 'PageUp') {
+          e.preventDefault();
+          goToSlide(currentSlide - 1);
+        }
+      });
+
+      const slideObserver = new IntersectionObserver((entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            const idx = Number(entry.target.dataset.slide);
+            if (!Number.isNaN(idx)) setActiveSlideIndicator(idx);
+          }
+        });
+      }, { rootMargin: '-35% 0px -55% 0px', threshold: 0 });
+
+      document.querySelectorAll('[data-slide]').forEach((el) => slideObserver.observe(el));
+
+      /* =====================================================================
+         DIAPOSITIVA 1: SCROLLYTELLING + FLUJO INTERACTIVO DONGLE_ACQUIRE
+         ===================================================================== */
+      const STEPS = [
+        {
+          title: `1. Bloqueo inicial del mutex del dongle`,
+          body: `Cada hilo fija la bandera local enq = 0 y adquiere d->mutex. Ningún otro coder puede modificar el heap waiters ni leer available mientras este hilo inspecciona el estado.`,
+          code: `enq = 0;\npthread_mutex_lock(&d->mutex);`
+        },
+        {
+          title: `2. Comprobación del bucle while (!sim_is_stop && enq >= 0)`,
+          body: `Antes de operar, sim_is_stop() consulta sim->stop bajo state_mutex. Usar un bucle while en lugar de if protege frente a despertares espurios y garantiza reevaluar todas las condiciones al despertar.`,
+          code: `while (!sim_is_stop(sim) && enq >= 0)`
+        },
+        {
+          title: `3. Encolamiento único con enqueue_waiter()`,
+          body: `Solo si *enq == 0, el hilo lee next_seq++ y calcula su deadline bajo state_mutex, empuja su t_waiter al Min-Heap con sched_push() y marca *enq = 1. En vueltas posteriores del while no vuelve a encolarse.`,
+          code: `if (*enq) return;\nwaiter.seq = sim->next_seq++;\nsched_push(sim, &d->waiters, &waiter);\n*enq = 1;`
+        },
+        {
+          title: `4. ¿Soy cabeza del heap y el dongle está libre?`,
+          body: `sched_peek(&d->waiters) inspecciona items[0] en O(1). Si head->coder_id != coder->id o d->available == 0, el hilo ejecuta pthread_cond_wait(&d->cond, &d->mutex): libera el mutex atómicamente y duerme hasta recibir un broadcast.`,
+          code: `head = sched_peek(&d->waiters);\nif (head && head->coder_id == coder->id && d->available)\n  ...\nelse\n  pthread_cond_wait(&d->cond, &d->mutex);`
+        },
+        {
+          title: `5. Espera de cooldown y toma atómica (take_dongle)`,
+          body: `Aunque sea cabeza y available == 1, wait_cooldown() verifica now >= d->cooldown_until. Si falta tiempo, duerme con pthread_cond_timedwait y reintenta el while. Al cumplirse, marca available = 0, extrae del heap con sched_pop, suelta el mutex y registra el log.`,
+          code: `if (wait_cooldown(d, aux_now_ms()))\n  return (take_dongle(sim, d, coder));`
+        }
+      ];
+
+      const ACQ_SCENARIOS = {
+        happy: [
+          {
+            node: 'node-lock', edge: 'edge-lock-while', cls: 'is-current',
+            enq: '0', avail: '1', head: '—', cool: '0 ms', stop: '0',
+            text: `Inicio: Coder #2 entra en dongle_acquire(), pone enq = 0 y adquiere &d->mutex.`
+          },
+          {
+            node: 'node-while', edge: 'edge-while-enq', cls: 'is-current',
+            enq: '0', avail: '1', head: '—', cool: '0 ms', stop: '0',
+            text: `sim_is_stop() devuelve false y enq == 0 >= 0. Entra al cuerpo del bucle while.`
+          },
+          {
+            node: 'node-enq', edge: 'edge-enq-peek', cls: 'is-current',
+            enq: '1', avail: '1', head: 'Coder #2', cool: '0 ms', stop: '0',
+            text: `enqueue_waiter() inserta a Coder #2 en d->waiters mediante sched_push() y marca enq = 1.`
+          },
+          {
+            node: 'node-peek', edge: 'edge-peek-cool', cls: 'is-ok',
+            enq: '1', avail: '1', head: 'Coder #2', cool: '0 ms', stop: '0',
+            text: `sched_peek() confirma head->coder_id == 2 y d->available == 1. Avanza a wait_cooldown().`
+          },
+          {
+            node: 'node-take', edge: 'edge-cool-take', cls: 'is-ok',
+            enq: '1', avail: '0', head: 'vacío (pop)', cool: '0 ms', stop: '0',
+            text: `now >= cooldown_until: take_dongle() toma el recurso, hace sched_pop, desbloquea mutex y loguea "has taken a dongle".`
+          }
+        ],
+        wait: [
+          {
+            node: 'node-lock', edge: 'edge-lock-while', cls: 'is-current',
+            enq: '0', avail: '0', head: 'Coder #1', cool: '0 ms', stop: '0',
+            text: `Coder #3 intenta adquirir un dongle ocupado por Coder #1 (available = 0).`
+          },
+          {
+            node: 'node-while', edge: 'edge-while-enq', cls: 'is-current',
+            enq: '0', avail: '0', head: 'Coder #1', cool: '0 ms', stop: '0',
+            text: `sim_is_stop() es false. Entra al bucle while para registrar su petición.`
+          },
+          {
+            node: 'node-enq', edge: 'edge-enq-peek', cls: 'is-current',
+            enq: '1', avail: '0', head: 'Coder #3', cool: '0 ms', stop: '0',
+            text: `enqueue_waiter() empuja a Coder #3 al Min-Heap y fija enq = 1 para no duplicarlo.`
+          },
+          {
+            node: 'node-wait', edge: 'edge-peek-wait', cls: 'is-warn',
+            enq: '1', avail: '0', head: 'Coder #3', cool: '0 ms', stop: '0',
+            text: `d->available == 0: entra en pthread_cond_wait(&d->cond, &d->mutex). Libera el mutex y duerme.`
+          },
+          {
+            node: 'node-while', edge: 'edge-wait-loop', cls: 'is-ok',
+            enq: '1', avail: '1', head: 'Coder #3', cool: '0 ms', stop: '0',
+            text: `Recibe pthread_cond_broadcast tras dongle_release(). Re-adquiere mutex y vuelve al while con enq == 1.`
+          }
+        ],
+        cooldown: [
+          {
+            node: 'node-lock', edge: 'edge-lock-while', cls: 'is-current',
+            enq: '0', avail: '1', head: '—', cool: '450 ms', stop: '0',
+            text: `El dongle acaba de liberarse (available = 1), pero su cooldown_until vence en t = 450 ms (now = 380 ms).`
+          },
+          {
+            node: 'node-while', edge: 'edge-while-enq', cls: 'is-current',
+            enq: '0', avail: '1', head: '—', cool: '450 ms', stop: '0',
+            text: `Coder #2 entra al bucle while con sim->stop == 0.`
+          },
+          {
+            node: 'node-enq', edge: 'edge-enq-peek', cls: 'is-current',
+            enq: '1', avail: '1', head: 'Coder #2', cool: '450 ms', stop: '0',
+            text: `Coder #2 queda en la raíz del Min-Heap (enq = 1).`
+          },
+          {
+            node: 'node-cool', edge: 'edge-peek-cool', cls: 'is-warn',
+            enq: '1', avail: '1', head: 'Coder #2', cool: '450 ms', stop: '0',
+            text: `Es cabeza y available == 1, pero wait_cooldown() detecta now (380) < cooldown_until (450).`
+          },
+          {
+            node: 'node-timed', edge: 'edge-timed-loop', cls: 'is-warn',
+            enq: '1', avail: '1', head: 'Coder #2', cool: '450 ms', stop: '0',
+            text: `pthread_cond_timedwait(&d->cond, &d->mutex, &ts) espera los 70 ms restantes sin gastar CPU y reevalúa el while.`
+          }
+        ],
+        stop: [
+          {
+            node: 'node-lock', edge: 'edge-lock-while', cls: 'is-current',
+            enq: '0', avail: '0', head: 'Coder #1', cool: '0 ms', stop: '1',
+            text: `El hilo monitor detectó un burnout o se completó compiles_required: sim->stop = 1 y emite broadcast.`
+          },
+          {
+            node: 'node-while', edge: 'edge-while-stop', cls: 'is-stop',
+            enq: '1', avail: '0', head: 'Coder #1', cool: '0 ms', stop: '1',
+            text: `Al despertar en pthread_cond_wait, !sim_is_stop(sim) evalúa a false y rompe el bucle while.`
+          },
+          {
+            node: 'node-stop', edge: 'edge-while-stop', cls: 'is-stop',
+            enq: '1', avail: '0', head: 'Coder #1', cool: '0 ms', stop: '1',
+            text: `Sale limpio: pthread_mutex_unlock(&d->mutex) y retorna false para que el hilo coder termine y haga join.`
+          },
+          {
+            node: 'node-stop', edge: 'edge-while-stop', cls: 'is-stop',
+            enq: '1', avail: '0', head: 'Coder #1', cool: '0 ms', stop: '1',
+            text: `Ningún coder queda atrapado esperando indefinidamente cuando termina la simulación.`
+          },
+          {
+            node: 'node-stop', edge: 'edge-while-stop', cls: 'is-stop',
+            enq: '1', avail: '0', head: 'Coder #1', cool: '0 ms', stop: '1',
+            text: `Si había tomado ya el primer dongle (acquire_pair), libera el primero con release_one(first).`
+          }
+        ]
+      };
+
+      let activeScenario = 'happy';
+      let activeAcqStep = 0;
+
+      const stepsEl = document.getElementById('steps');
+      if (stepsEl) {
+        STEPS.forEach((s, i) => {
+          stepsEl.insertAdjacentHTML('beforeend',
+            `<div class="step" data-step="${i}">` +
+              `<article class="step-card">` +
+                `<span class="data-label">Beat ${i + 1} / ${STEPS.length}</span>` +
+                `<h3>${s.title}</h3>` +
+                `<p>${s.body}</p>` +
+                `<pre class="code-snippet">${s.code}</pre>` +
+              `</article>` +
+            `</div>`
+          );
+        });
+      }
+
+      function renderAcqGraphic(stepIdx) {
+        const frames = ACQ_SCENARIOS[activeScenario] || ACQ_SCENARIOS.happy;
+        const clamped = Math.max(0, Math.min(frames.length - 1, stepIdx));
+        activeAcqStep = clamped;
+        const frame = frames[clamped];
+
+        const svg = document.getElementById('acq-svg');
+        if (svg) {
+          svg.querySelectorAll('.flow-node').forEach((n) => {
+            n.classList.remove('is-current', 'is-ok', 'is-warn', 'is-stop');
+          });
+          svg.querySelectorAll('.flow-edge').forEach((e) => {
+            e.classList.remove('is-active', 'is-ok', 'is-warn', 'is-stop');
+            e.setAttribute('marker-end', 'url(#arrow-acq)');
+          });
+
+          const targetNode = document.getElementById(frame.node);
+          if (targetNode) targetNode.classList.add(frame.cls);
+
+          const targetEdge = document.getElementById(frame.edge);
+          if (targetEdge) {
+            if (frame.cls === 'is-ok') {
+              targetEdge.classList.add('is-ok');
+              targetEdge.setAttribute('marker-end', 'url(#arrow-acq-ok)');
+            } else if (frame.cls === 'is-warn') {
+              targetEdge.classList.add('is-warn');
+              targetEdge.setAttribute('marker-end', 'url(#arrow-acq-warn)');
+            } else if (frame.cls === 'is-stop') {
+              targetEdge.classList.add('is-stop');
+              targetEdge.setAttribute('marker-end', 'url(#arrow-acq-stop)');
+            } else {
+              targetEdge.classList.add('is-active');
+              targetEdge.setAttribute('marker-end', 'url(#arrow-acq-active)');
+            }
+          }
+        }
+
+        const regEnq = document.getElementById('reg-enq');
+        const regAvail = document.getElementById('reg-avail');
+        const regHead = document.getElementById('reg-head');
+        const regCool = document.getElementById('reg-cool');
+        const regStop = document.getElementById('reg-stop');
+        const narr = document.getElementById('acq-narrator-text');
+
+        if (regEnq) regEnq.textContent = frame.enq;
+        if (regAvail) regAvail.textContent = frame.avail;
+        if (regHead) regHead.textContent = frame.head;
+        if (regCool) regCool.textContent = frame.cool;
+        if (regStop) regStop.textContent = frame.stop;
+        if (narr) narr.textContent = frame.text;
+
+        const prevBtn = document.getElementById('acq-prev-btn');
+        const nextBtn = document.getElementById('acq-next-btn');
+        if (prevBtn) prevBtn.disabled = clamped <= 0;
+        if (nextBtn) nextBtn.disabled = clamped >= frames.length - 1;
+      }
+
+      const stepNodes = document.querySelectorAll('.scrolly .step');
+      function activateStep(i) {
+        stepNodes.forEach((n) => n.classList.remove('is-active'));
+        if (stepNodes[i]) stepNodes[i].classList.add('is-active');
+        renderAcqGraphic(i);
+      }
+
+      stepNodes.forEach((node) => {
+        node.addEventListener('click', () => {
+          activateStep(Number(node.dataset.step));
+        });
+      });
+
+      document.querySelectorAll('[data-acq-scenario]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          activeScenario = btn.dataset.acqScenario;
+          document.querySelectorAll('[data-acq-scenario]').forEach((b) => {
+            b.classList.toggle('is-selected', b === btn);
+          });
+          activateStep(0);
+        });
+      });
+
+      let acqPlayTimer = null;
+      const acqPrevBtn = document.getElementById('acq-prev-btn');
+      const acqNextBtn = document.getElementById('acq-next-btn');
+      const acqPlayBtn = document.getElementById('acq-play-btn');
+
+      function stopAcqAutoplay() {
+        if (acqPlayTimer) {
+          clearInterval(acqPlayTimer);
+          acqPlayTimer = null;
+        }
+        if (acqPlayBtn) acqPlayBtn.textContent = `Reproducir`;
+      }
+
+      if (acqPrevBtn) acqPrevBtn.addEventListener('click', () => { stopAcqAutoplay(); activateStep(activeAcqStep - 1); });
+      if (acqNextBtn) acqNextBtn.addEventListener('click', () => { stopAcqAutoplay(); activateStep(activeAcqStep + 1); });
+      if (acqPlayBtn) {
+        acqPlayBtn.addEventListener('click', () => {
+          if (acqPlayTimer) {
+            stopAcqAutoplay();
+            return;
+          }
+          if (activeAcqStep >= 4) activateStep(0);
+          acqPlayBtn.textContent = `Pausar`;
+          acqPlayTimer = setInterval(() => {
+            if (activeAcqStep >= 4) {
+              stopAcqAutoplay();
+            } else {
+              activateStep(activeAcqStep + 1);
+            }
+          }, 1450);
+        });
+      }
+
+      activateStep(0);
+
+      if (window.scrollama) {
+        const sc = window.scrollama();
+        sc.setup({ step: '.scrolly .step', offset: 0.55 })
+          .onStepEnter(({ index }) => activateStep(index));
+        window.addEventListener('resize', sc.resize);
+      } else {
+        const io = new IntersectionObserver((es) => {
+          es.forEach((e) => {
+            if (e.isIntersecting) activateStep(Number(e.target.dataset.step));
+          });
+        }, { rootMargin: '-45% 0px -45% 0px', threshold: 0 });
+        stepNodes.forEach((n) => io.observe(n));
+      }
+
+      /* =====================================================================
+         DIAPOSITIVA 2: COLA DEL SCHEDULER (FIFO VS EDF)
+         ===================================================================== */
+      let schedMode = 'FIFO';
+      let schedClock = 520;
+      let schedInjected = false;
+
+      const BASE_WAITERS = [
+        { coder_id: 1, seq: 11, deadline: 840, t_burnout: 400 },
+        { coder_id: 2, seq: 12, deadline: 760, t_burnout: 400 },
+        { coder_id: 3, seq: 13, deadline: 630, t_burnout: 400 }
+      ];
+
+      let schedWaiters = BASE_WAITERS.map((w) => ({ ...w }));
+
+      function sortWaiters(list, mode) {
+        return [...list].sort((a, b) => {
+          if (mode === 'FIFO') return a.seq - b.seq;
+          if (a.deadline !== b.deadline) return a.deadline - b.deadline;
+          return a.coder_id - b.coder_id;
+        });
+      }
+
+      function renderScheduler() {
+        const listEl = document.getElementById('sched-queue-list');
+        const clockEl = document.getElementById('sched-clock');
+        const ruleEl = document.getElementById('sched-rule-text');
+        const badgeEl = document.getElementById('sched-status-badge');
+        const btnFifo = document.getElementById('sched-mode-fifo');
+        const btnEdf = document.getElementById('sched-mode-edf');
+
+        if (btnFifo) btnFifo.classList.toggle('is-selected', schedMode === 'FIFO');
+        if (btnEdf) btnEdf.classList.toggle('is-selected', schedMode === 'EDF');
+        if (clockEl) clockEl.textContent = `t = ${schedClock} ms`;
+        if (ruleEl) {
+          ruleEl.textContent = schedMode === 'FIFO'
+            ? `return (a->seq < b->seq);`
+            : `a->deadline < b->deadline (desempate: a->coder_id < b->coder_id);`;
+        }
+
+        const sorted = sortWaiters(schedWaiters, schedMode);
+        const burnedCount = sorted.filter((w) => w.deadline <= schedClock).length;
+
+        if (badgeEl) {
+          if (burnedCount > 0) {
+            badgeEl.className = 'status-chip chip-error';
+            badgeEl.textContent = `Burnout detectado (${burnedCount})`;
+          } else {
+            badgeEl.className = 'status-chip chip-sage';
+            badgeEl.textContent = sorted.length ? `Sin burnout` : `Cola vacía`;
+          }
+        }
+
+        if (!listEl) return;
+        if (sorted.length === 0) {
+          listEl.innerHTML = `<div class="well"><span class="data-label">Cola vacía</span><p style="margin-top: var(--space-xs);">Todas las peticiones han sido servidas. Pulsa "Reiniciar cola" para probar otro reparto.</p></div>`;
+          return;
+        }
+
+        listEl.innerHTML = sorted.map((w, idx) => {
+          const margin = w.deadline - schedClock;
+          const pct = Math.max(0, Math.min(100, Math.round((margin / w.t_burnout) * 100)));
+          const isHead = idx === 0;
+          const isDanger = margin <= 0;
+          const isWarn = !isDanger && margin <= 110;
+          const rowCls = isDanger ? 'waiter-row is-danger' : (isHead ? 'waiter-row is-head' : 'waiter-row');
+          const fillCls = isDanger ? 'deadline-fill is-danger' : (isWarn ? 'deadline-fill is-warn' : 'deadline-fill');
+          const statusLabel = isDanger
+            ? `BURNED OUT (${margin} ms)`
+            : (isHead ? `Cabeza (siguiente)` : `Margen: ${margin} ms`);
+
+          return (
+            `<div class="${rowCls}">` +
+              `<div class="waiter-rank">#${idx + 1}</div>` +
+              `<div>` +
+                `<div style="display:flex; justify-content:space-between; gap: var(--space-sm); flex-wrap:wrap;">` +
+                  `<strong class="mono">Coder #${w.coder_id}</strong>` +
+                  `<span class="mono" style="font-size:0.82rem; color: var(--on-surface-variant);">seq=${w.seq} &middot; deadline=${w.deadline} ms</span>` +
+                `</div>` +
+                `<div class="deadline-track"><div class="${fillCls}" style="width:${pct}%"></div></div>` +
+              `</div>` +
+              `<span class="status-chip ${isDanger ? 'chip-error' : (isHead ? 'chip-cyan' : 'chip-amber')}">${statusLabel}</span>` +
+            `</div>`
+          );
+        }).join('');
+      }
+
+      const fifoBtn = document.getElementById('sched-mode-fifo');
+      const edfBtn = document.getElementById('sched-mode-edf');
+      const injectBtn = document.getElementById('sched-inject-btn');
+      const grantBtn = document.getElementById('sched-grant-btn');
+      const schedResetBtn = document.getElementById('sched-reset-btn');
+
+      if (fifoBtn) fifoBtn.addEventListener('click', () => { schedMode = 'FIFO'; renderScheduler(); });
+      if (edfBtn) edfBtn.addEventListener('click', () => { schedMode = 'EDF'; renderScheduler(); });
+      if (injectBtn) {
+        injectBtn.addEventListener('click', () => {
+          if (schedInjected) return;
+          schedInjected = true;
+          schedWaiters.push({ coder_id: 4, seq: 14, deadline: schedClock + 70, t_burnout: 400 });
+          injectBtn.disabled = true;
+          renderScheduler();
+        });
+      }
+      if (grantBtn) {
+        grantBtn.addEventListener('click', () => {
+          const sorted = sortWaiters(schedWaiters, schedMode);
+          if (sorted.length === 0) return;
+          const winner = sorted[0];
+          schedWaiters = schedWaiters.filter((w) => w.coder_id !== winner.coder_id);
+          schedClock += 90;
+          renderScheduler();
+        });
+      }
+      if (schedResetBtn) {
+        schedResetBtn.addEventListener('click', () => {
+          schedWaiters = BASE_WAITERS.map((w) => ({ ...w }));
+          schedClock = 520;
+          schedInjected = false;
+          if (injectBtn) injectBtn.disabled = false;
+          renderScheduler();
+        });
+      }
+      renderScheduler();
+
+      /* =====================================================================
+         DIAPOSITIVA 3: LABORATORIO DEL MIN-HEAP
+         ===================================================================== */
+      const HEAP_CAP = 8;
+      let heapItems = [
+        { coder_id: 3, deadline: 540, seq: 10 },
+        { coder_id: 1, deadline: 620, seq: 11 },
+        { coder_id: 4, deadline: 590, seq: 12 },
+        { coder_id: 2, deadline: 710, seq: 13 }
+      ];
+      let heapSeq = 14;
+      let heapHighlight = { root: false, active: -1, swaps: [] };
+      const heapLogs = [`Heap inicializado (cap = ${HEAP_CAP}, size = ${heapItems.length}).`];
+
+      function pushHeapLog(msg) {
+        heapLogs.unshift(msg);
+        if (heapLogs.length > 10) heapLogs.pop();
+        const logEl = document.getElementById('heap-log');
+        if (logEl) {
+          logEl.innerHTML = heapLogs.map((l, idx) =>
+            `<div class="${idx === 0 ? 'log-line-new' : ''}">${l}</div>`
+          ).join('');
+        }
+      }
+
+      function heapLess(a, b) {
+        if (a.deadline !== b.deadline) return a.deadline < b.deadline;
+        return a.coder_id < b.coder_id;
+      }
+
+      function renderHeapView() {
+        const arrEl = document.getElementById('heap-array-view');
+        const svgEl = document.getElementById('heap-svg');
+
+        if (arrEl) {
+          arrEl.innerHTML = Array.from({ length: HEAP_CAP }, (_, i) => {
+            const item = heapItems[i];
+            const classes = ['heap-slot'];
+            if (item) classes.push('is-filled');
+            if (i === 0 && item && heapHighlight.root) classes.push('is-root');
+            if (i === heapHighlight.active) classes.push('is-active');
+            if (heapHighlight.swaps.includes(i)) classes.push('is-swapping');
+
+            return (
+              `<div class="${classes.join(' ')}">` +
+                `<span class="reg-name">[${i}]</span>` +
+                `<span class="mono" style="font-size:0.85rem; font-weight:600; color: var(--on-surface);">${item ? item.deadline + 'ms' : 'vacío'}</span>` +
+                `<span class="reg-name">${item ? 'C#' + item.coder_id : '&mdash;'}</span>` +
+              `</div>`
+            );
+          }).join('');
+        }
+
+        if (!svgEl) return;
+        const coords = [
+          { x: 280, y: 42 },
+          { x: 145, y: 128 }, { x: 415, y: 128 },
+          { x: 75, y: 222 }, { x: 215, y: 222 }, { x: 345, y: 222 }, { x: 485, y: 222 },
+          { x: 40, y: 286 }
+        ];
+
+        let svgHtml = '';
+        for (let i = 1; i < heapItems.length && i < coords.length; i++) {
+          const p = Math.floor((i - 1) / 2);
+          const isSwapEdge = heapHighlight.swaps.includes(i) && heapHighlight.swaps.includes(p);
+          svgHtml += `<line x1="${coords[p].x}" y1="${coords[p].y}" x2="${coords[i].x}" y2="${coords[i].y}" stroke="${isSwapEdge ? 'var(--warning)' : 'var(--outline)'}" stroke-width="${isSwapEdge ? 2.5 : 1.5}"></line>`;
+        }
+
+        if (heapItems.length === 0) {
+          svgHtml += `<text x="280" y="155" text-anchor="middle" fill="var(--on-surface-variant)" font-family="var(--font-label)" font-size="13">Heap vacío (size = 0)</text>`;
+        } else {
+          heapItems.forEach((item, i) => {
+            if (i >= coords.length) return;
+            const c = coords[i];
+            let fill = 'var(--surface-container)';
+            let stroke = 'var(--outline)';
+            if (i === 0 && heapHighlight.root) {
+              fill = 'var(--sage-tint)';
+              stroke = 'var(--tertiary)';
+            } else if (i === heapHighlight.active) {
+              fill = 'var(--cyan-tint)';
+              stroke = 'var(--primary)';
+            } else if (heapHighlight.swaps.includes(i)) {
+              fill = 'var(--amber-tint)';
+              stroke = 'var(--warning)';
+            }
+            svgHtml += (
+              `<g>` +
+                `<circle cx="${c.x}" cy="${c.y}" r="28" fill="${fill}" stroke="${stroke}" stroke-width="2"></circle>` +
+                `<text x="${c.x}" y="${c.y - 3}" text-anchor="middle" fill="var(--on-surface)" font-family="var(--font-label)" font-size="12" font-weight="600">${item.deadline}</text>` +
+                `<text x="${c.x}" y="${c.y + 13}" text-anchor="middle" fill="var(--on-surface-variant)" font-family="var(--font-label)" font-size="10">C#${item.coder_id} [${i}]</text>` +
+              `</g>`
+            );
+          });
+        }
+        svgEl.innerHTML = svgHtml;
+      }
+
+      const heapPushBtn = document.getElementById('heap-push-btn');
+      const heapPeekBtn = document.getElementById('heap-peek-btn');
+      const heapPopBtn = document.getElementById('heap-pop-btn');
+      const heapResetBtn = document.getElementById('heap-reset-btn');
+
+      if (heapPushBtn) {
+        heapPushBtn.addEventListener('click', () => {
+          if (heapItems.length >= HEAP_CAP) {
+            pushHeapLog(`sched_push() rechazado: heap->size (${heapItems.length}) >= heap->cap (${HEAP_CAP}).`);
+            return;
+          }
+          const cInput = document.getElementById('heap-coder-input');
+          const dInput = document.getElementById('heap-deadline-input');
+          const cid = cInput ? Math.max(1, Math.min(8, Number(cInput.value) || 1)) : 5;
+          const dl = dInput ? Math.max(100, Math.min(2000, Number(dInput.value) || 440)) : 440;
+
+          const node = { coder_id: cid, deadline: dl, seq: heapSeq++ };
+          heapItems.push(node);
+          let i = heapItems.length - 1;
+          const swaps = [];
+          while (i > 0) {
+            const p = Math.floor((i - 1) / 2);
+            if (!heapLess(heapItems[i], heapItems[p])) break;
+            const tmp = heapItems[i];
+            heapItems[i] = heapItems[p];
+            heapItems[p] = tmp;
+            swaps.push(p, i);
+            i = p;
+          }
+          heapHighlight = { root: false, active: i, swaps };
+          pushHeapLog(`sched_push(C#${cid}, ${dl}ms) &rarr; flotó hasta índice [${i}].`);
+          if (dInput) dInput.value = Math.max(200, dl - 40);
+          renderHeapView();
+        });
+      }
+
+      if (heapPeekBtn) {
+        heapPeekBtn.addEventListener('click', () => {
+          if (heapItems.length === 0) {
+            pushHeapLog(`sched_peek() &rarr; NULL (heap->size == 0).`);
+            return;
+          }
+          const top = heapItems[0];
+          heapHighlight = { root: true, active: -1, swaps: [] };
+          pushHeapLog(`sched_peek() en O(1) &rarr; items[0]: Coder #${top.coder_id} (deadline ${top.deadline}ms).`);
+          renderHeapView();
+        });
+      }
+
+      if (heapPopBtn) {
+        heapPopBtn.addEventListener('click', () => {
+          if (heapItems.length === 0) {
+            pushHeapLog(`sched_pop() rechazado: heap->size == 0.`);
+            return;
+          }
+          const out = heapItems[0];
+          const last = heapItems.pop();
+          const swaps = [];
+          if (heapItems.length > 0) {
+            heapItems[0] = last;
+            let i = 0;
+            while (true) {
+              const left = 2 * i + 1;
+              const right = left + 1;
+              let smallest = i;
+              if (left < heapItems.length && heapLess(heapItems[left], heapItems[smallest])) smallest = left;
+              if (right < heapItems.length && heapLess(heapItems[right], heapItems[smallest])) smallest = right;
+              if (smallest === i) break;
+              const tmp = heapItems[i];
+              heapItems[i] = heapItems[smallest];
+              heapItems[smallest] = tmp;
+              swaps.push(i, smallest);
+              i = smallest;
+            }
+          }
+          heapHighlight = { root: true, active: -1, swaps };
+          pushHeapLog(`sched_pop() extrajo C#${out.coder_id} (${out.deadline}ms); sched_down() restauró raíz.`);
+          renderHeapView();
+        });
+      }
+
+      if (heapResetBtn) {
+        heapResetBtn.addEventListener('click', () => {
+          heapItems = [
+            { coder_id: 3, deadline: 540, seq: 10 },
+            { coder_id: 1, deadline: 620, seq: 11 },
+            { coder_id: 4, deadline: 590, seq: 12 },
+            { coder_id: 2, deadline: 710, seq: 13 }
+          ];
+          heapHighlight = { root: false, active: -1, swaps: [] };
+          pushHeapLog(`Heap reiniciado con 4 elementos.`);
+          renderHeapView();
+        });
+      }
+
+      pushHeapLog(`Pulsa sched_push, sched_peek o sched_pop para ver la traza.`);
+      renderHeapView();
+
+      /* =====================================================================
+         DIAPOSITIVA 4: COOLDOWN Y BROADCAST
+         ===================================================================== */
+      let coolValue = 150;
+      let coolPhase = 0;
+
+      function getCooldownPhases(cd) {
+        const tRelease = 200;
+        const coolEnd = tRelease + cd;
+        return [
+          {
+            label: `Fase 1/5: Coder #1 sostiene el dongle`,
+            avail: `0 / Coder #1`,
+            timer: `t = 180 ms / cooldown 0 ms`,
+            head: `Coder #3 (EDF)`,
+            pct: 0,
+            ready: false,
+            lanes: [
+              { id: `Coder #1`, state: `Compilando (holder)`, chip: `chip-sage`, cls: `state-running`, detail: `Posee D0 durante t_compile` },
+              { id: `Coder #2`, state: `pthread_cond_wait`, chip: `chip-amber`, cls: ``, detail: `Cola heap pos #2 (deadline 760 ms)` },
+              { id: `Coder #3`, state: `pthread_cond_wait`, chip: `chip-amber`, cls: ``, detail: `Cola heap pos #1 / cabeza (deadline 630 ms)` }
+            ]
+          },
+          {
+            label: `Fase 2/5: dongle_release() + broadcast`,
+            avail: `1 / ninguno (-1)`,
+            timer: `t = ${tRelease} ms / hasta ${coolEnd} ms`,
+            head: `Coder #3 (EDF)`,
+            pct: 15,
+            ready: cd === 0,
+            lanes: [
+              { id: `Coder #1`, state: `Is debugging`, chip: `chip-cyan`, cls: ``, detail: `Fijó cooldown_until = ${coolEnd} ms y emitió broadcast` },
+              { id: `Coder #2`, state: `Despierta por broadcast`, chip: `chip-cyan`, cls: `state-wakeup`, detail: `Compite por d->mutex para reevaluar while` },
+              { id: `Coder #3`, state: `Despierta por broadcast`, chip: `chip-cyan`, cls: `state-wakeup`, detail: `Compite por d->mutex para reevaluar while` }
+            ]
+          },
+          {
+            label: `Fase 3/5: Filtro en el Min-Heap`,
+            avail: `1 / ninguno (-1)`,
+            timer: `t = ${tRelease + Math.min(20, cd)} ms / hasta ${coolEnd} ms`,
+            head: `Coder #3 (EDF)`,
+            pct: cd === 0 ? 100 : 40,
+            ready: cd === 0,
+            lanes: [
+              { id: `Coder #1`, state: `Is debugging`, chip: `chip-cyan`, cls: ``, detail: `Fuera de la cola del dongle` },
+              { id: `Coder #2`, state: `Vuelve a cond_wait`, chip: `chip-amber`, cls: ``, detail: `sched_peek() != Coder #2 &rarr; regresa a dormir` },
+              { id: `Coder #3`, state: cd === 0 ? `Listo sin cooldown` : `Entra a timedwait`, chip: cd === 0 ? `chip-sage` : `chip-amber`, cls: cd === 0 ? `state-running` : `state-timedwait`, detail: cd === 0 ? `cooldown == 0: pasa directo a take_dongle()` : `Es cabeza, pero now < ${coolEnd} ms &rarr; cond_timedwait` }
+            ]
+          },
+          {
+            label: `Fase 4/5: Expiración de cooldown_until`,
+            avail: `1 / ninguno (-1)`,
+            timer: `t = ${coolEnd} ms / hasta ${coolEnd} ms`,
+            head: `Coder #3 (EDF)`,
+            pct: 100,
+            ready: true,
+            lanes: [
+              { id: `Coder #1`, state: `Is debugging`, chip: `chip-cyan`, cls: ``, detail: `Fase de depuración en curso` },
+              { id: `Coder #2`, state: `pthread_cond_wait`, chip: `chip-amber`, cls: ``, detail: `Permanece dormido (ahora es cabeza siguiente)` },
+              { id: `Coder #3`, state: `wait_cooldown() == true`, chip: `chip-sage`, cls: `state-wakeup`, detail: `Despierta al cumplirse struct timespec (${coolEnd} ms)` }
+            ]
+          },
+          {
+            label: `Fase 5/5: take_dongle() completado`,
+            avail: `0 / Coder #3`,
+            timer: `t = ${coolEnd + 1} ms / cumplido`,
+            head: `Coder #2 (siguiente)`,
+            pct: 100,
+            ready: true,
+            lanes: [
+              { id: `Coder #1`, state: `Is refactoring`, chip: `chip-cyan`, cls: ``, detail: `Ciclo de trabajo paralelo` },
+              { id: `Coder #2`, state: `pthread_cond_wait`, chip: `chip-amber`, cls: ``, detail: `Ahora es items[0] en el Min-Heap` },
+              { id: `Coder #3`, state: `has taken a dongle`, chip: `chip-sage`, cls: `state-running`, detail: `available = 0, holder = 3, sched_pop(), unlock y log` }
+            ]
+          }
+        ];
+      }
+
+      function renderCooldownView() {
+        const phases = getCooldownPhases(coolValue);
+        const ph = phases[coolPhase];
+        const lbl = document.getElementById('cool-phase-label');
+        const av = document.getElementById('cool-avail-val');
+        const tm = document.getElementById('cool-timer-val');
+        const hd = document.getElementById('cool-head-val');
+        const bar = document.getElementById('cool-meter-bar');
+        const lanesEl = document.getElementById('cool-lanes');
+
+        if (lbl) lbl.textContent = ph.label;
+        if (av) av.textContent = ph.avail;
+        if (tm) tm.textContent = ph.timer;
+        if (hd) hd.textContent = ph.head;
+        if (bar) {
+          bar.style.width = `${ph.pct}%`;
+          bar.classList.toggle('is-ready', ph.ready);
+        }
+        if (lanesEl) {
+          lanesEl.innerHTML = ph.lanes.map((ln) => (
+            `<div class="thread-lane ${ln.cls}">` +
+              `<strong class="mono">${ln.id}</strong>` +
+              `<span style="font-size:0.88rem; color: var(--on-surface-variant);">${ln.detail}</span>` +
+              `<span class="status-chip ${ln.chip}">${ln.state}</span>` +
+            `</div>`
+          )).join('');
+        }
+      }
+
+      const coolSlider = document.getElementById('cool-slider');
+      const coolNumber = document.getElementById('cool-number');
+      const coolStepBtn = document.getElementById('cool-step-btn');
+      const coolResetBtn = document.getElementById('cool-reset-btn');
+
+      if (coolSlider) {
+        coolSlider.addEventListener('input', (e) => {
+          coolValue = Number(e.target.value);
+          if (coolNumber) coolNumber.value = String(coolValue);
+          renderCooldownView();
+        });
+      }
+      if (coolNumber) {
+        coolNumber.addEventListener('input', (e) => {
+          const val = Math.max(0, Math.min(300, Number(e.target.value) || 0));
+          coolValue = val;
+          if (coolSlider) coolSlider.value = String(val);
+          renderCooldownView();
+        });
+      }
+      if (coolStepBtn) {
+        coolStepBtn.addEventListener('click', () => {
+          coolPhase = (coolPhase + 1) % 5;
+          renderCooldownView();
+        });
+      }
+      if (coolResetBtn) {
+        coolResetBtn.addEventListener('click', () => {
+          coolPhase = 0;
+          renderCooldownView();
+        });
+      }
+      renderCooldownView();
+
+      /* =====================================================================
+         DIAPOSITIVA 5: ARQUITECTURA GLOBAL Y CONDICIONES DE COFFMAN
+         ===================================================================== */
+      let archN = 4;
+      let archMode = 'total'; // 'naive' | 'total'
+      let archSimulated = false;
+
+      const COFFMAN_DATA = {
+        mutual: {
+          label: `Condición 1 · Exclusión Mutua (se mantiene)`,
+          title: `Un dongle físico pertenece a un único coder a la vez`,
+          body: `Cada t_dongle encapsula un pthread_mutex_t mutex y el entero available. No es posible eliminar esta condición porque dos hilos no pueden compilar simultáneamente con el mismo dongle USB.`,
+          code: `static bool take_dongle(t_sim *sim, t_dongle *d, t_coder *coder)\n{\n    d->available = 0;\n    d->holder = coder->id;\n    sched_pop(sim, &d->waiters, NULL);\n    pthread_mutex_unlock(&d->mutex);\n    return (true);\n}`
+        },
+        hold: {
+          label: `Condición 2 · Retención y Espera (mitigada al parar)`,
+          title: `Adquisición secuencial con rollback limpio en parada`,
+          body: `Un coder adquiere first y luego second. Si sim->stop se activa mientras espera por el segundo dongle (o en el caso N == 1 tras burnout), dongle_acquire_pair ejecuta release_one(sim, first) para no retener recursos.`,
+          code: `if (!acquire_one(sim, coder, second))\n{\n    release_one(sim, first);\n    return (false);\n}`
+        },
+        nopreempt: {
+          label: `Condición 3 · No Apropiación (se mantiene)`,
+          title: `Ningún hilo arrebata un dongle en uso`,
+          body: `Mientras un coder compila durante t_compile, conserva ambos dongles hasta finalizar y llamar a dongle_release_pair() en orden inverso (second, luego first).`,
+          code: `void dongle_release_pair(t_sim *sim, t_coder *coder)\n{\n    int first, second;\n    pick_order(coder, &first, &second);\n    release_one(sim, second);\n    release_one(sim, first);\n}`
+        },
+        circular: {
+          label: `Condición 4 · Espera Circular (ROTA por pick_order)`,
+          title: `Orden global ascendente: min(left, right) antes que max(left, right)`,
+          body: `Todos los coders excepto el último tienen left < right. El coder N tiene left = N-1 y right = 0: pick_order() invierte su petición para solicitar 0 antes que N-1. Como todo grafo de espera apunta estrictamente hacia índices mayores, no existe ciclo alguno.`,
+          code: `static void pick_order(t_coder *coder, int *first, int *second)\n{\n    *first = coder->left;\n    *second = coder->right;\n    if (*second < *first)\n    {\n        *first = coder->right;\n        *second = coder->left;\n    }\n}`
+        }
+      };
+
+      function renderArchitecture() {
+        const svg = document.getElementById('arch-svg');
+        const chip = document.getElementById('arch-result-chip');
+        const explain = document.getElementById('arch-explain-text');
+
+        document.querySelectorAll('[data-arch-n]').forEach((b) => {
+          b.classList.toggle('is-selected', Number(b.dataset.archN) === archN);
+        });
+        const naiveBtn = document.getElementById('arch-mode-naive');
+        const totalBtn = document.getElementById('arch-mode-total');
+        if (naiveBtn) naiveBtn.classList.toggle('is-selected', archMode === 'naive');
+        if (totalBtn) totalBtn.classList.toggle('is-selected', archMode === 'total');
+
+        if (!svg) return;
+        const cx = 280;
+        const cy = 180;
+        const rCoder = 118;
+        const rDongle = 78;
+
+        let html = `
+          <defs>
+            <marker id="arr-dead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--error)"></path>
+            </marker>
+            <marker id="arr-ok" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--tertiary)"></path>
+            </marker>
+            <marker id="arr-wait" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--warning)"></path>
+            </marker>
+          </defs>
+          <circle cx="${cx}" cy="${cy}" r="38" fill="var(--surface-container)" stroke="var(--outline)" stroke-width="1.5"></circle>
+          <text x="${cx}" y="${cy - 4}" text-anchor="middle" fill="var(--on-surface)" font-family="var(--font-label)" font-size="10">Quantum</text>
+          <text x="${cx}" y="${cy + 10}" text-anchor="middle" fill="var(--primary)" font-family="var(--font-label)" font-size="10">Compiler</text>
+        `;
+
+        if (archN === 1) {
+          html += `
+            <circle cx="170" cy="180" r="28" fill="var(--surface-container)" stroke="${archSimulated ? 'var(--error)' : 'var(--primary)'}" stroke-width="2"></circle>
+            <text x="170" y="177" text-anchor="middle" fill="var(--on-surface)" font-family="var(--font-label)" font-size="11">Coder #1</text>
+            <text x="170" y="192" text-anchor="middle" fill="var(--on-surface-variant)" font-family="var(--font-label)" font-size="9">left=0, right=0</text>
+            <rect x="358" y="158" width="66" height="44" rx="6" fill="var(--surface-container-high)" stroke="var(--tertiary)" stroke-width="2"></rect>
+            <text x="391" y="178" text-anchor="middle" fill="var(--on-surface)" font-family="var(--font-label)" font-size="11">Dongle 0</text>
+            <text x="391" y="192" text-anchor="middle" fill="var(--tertiary)" font-family="var(--font-label)" font-size="9">${archSimulated ? 'holder: C#1' : 'disponible'}</text>
+            <line x1="202" y1="180" x2="352" y2="180" stroke="${archSimulated ? 'var(--warning)' : 'var(--outline)'}" stroke-width="2" marker-end="${archSimulated ? 'url(#arr-wait)' : ''}"></line>
+          `;
+          if (chip) {
+            chip.className = archSimulated ? 'status-chip chip-error' : 'status-chip chip-amber';
+            chip.textContent = archSimulated ? 'Decisión 0.1: Burnout y exit 0' : 'Caso especial N == 1';
+          }
+          if (explain) {
+            explain.textContent = `Con N == 1, first == second == 0. El Coder #1 toma el único dongle, detecta second == first y espera en pthread_cond_wait(&sim->state_cond) hasta que el monitor dispara sim->stop por burnout; luego libera D0 limpiamente.`;
+          }
+          svg.innerHTML = html;
+          return;
+        }
+
+        const coderPts = [];
+        const donglePts = [];
+        for (let i = 0; i < archN; i++) {
+          const angC = (-Math.PI / 2) + (i * 2 * Math.PI) / archN;
+          const angD = angC + Math.PI / archN;
+          coderPts.push({ x: cx + rCoder * Math.cos(angC), y: cy + rCoder * Math.sin(angC), id: i + 1 });
+          donglePts.push({ x: cx + rDongle * Math.cos(angD), y: cy + rDongle * Math.sin(angD), id: i });
+        }
+
+        if (archSimulated) {
+          for (let i = 0; i < archN; i++) {
+            const c = coderPts[i];
+            if (archMode === 'naive') {
+              const held = donglePts[i];
+              const wanted = donglePts[(i + archN - 1) % archN];
+              html += `<line x1="${c.x}" y1="${c.y}" x2="${held.x}" y2="${held.y}" stroke="var(--tertiary)" stroke-width="2"></line>`;
+              html += `<line x1="${c.x}" y1="${c.y}" x2="${wanted.x}" y2="${wanted.y}" stroke="var(--error)" stroke-width="2" stroke-dasharray="5 3" marker-end="url(#arr-dead)"></line>`;
+            } else {
+              if (i === 0) {
+                const d0 = donglePts[0];
+                const dLast = donglePts[archN - 1];
+                html += `<line x1="${c.x}" y1="${c.y}" x2="${d0.x}" y2="${d0.y}" stroke="var(--tertiary)" stroke-width="2.5" marker-end="url(#arr-ok)"></line>`;
+                html += `<line x1="${c.x}" y1="${c.y}" x2="${dLast.x}" y2="${dLast.y}" stroke="var(--tertiary)" stroke-width="2.5" marker-end="url(#arr-ok)"></line>`;
+              } else if (i === 1 || i === archN - 1) {
+                const d0 = donglePts[0];
+                html += `<line x1="${c.x}" y1="${c.y}" x2="${d0.x}" y2="${d0.y}" stroke="var(--warning)" stroke-width="2" stroke-dasharray="5 3" marker-end="url(#arr-wait)"></line>`;
+              } else {
+                const dMin = donglePts[i - 1];
+                html += `<line x1="${c.x}" y1="${c.y}" x2="${dMin.x}" y2="${dMin.y}" stroke="var(--primary)" stroke-width="2"></line>`;
+              }
+            }
+          }
+        }
+
+        donglePts.forEach((d, idx) => {
+          const isContested = archSimulated && archMode === 'total' && idx === 0;
+          const stroke = isContested ? 'var(--tertiary)' : 'var(--primary)';
+          html += (
+            `<rect x="${d.x - 18}" y="${d.y - 13}" width="36" height="26" rx="5" fill="var(--surface-container-high)" stroke="${stroke}" stroke-width="1.5"></rect>` +
+            `<text x="${d.x}" y="${d.y + 4}" text-anchor="middle" fill="var(--on-surface)" font-family="var(--font-label)" font-size="10">D${d.id}</text>`
+          );
+        });
+
+        coderPts.forEach((c, idx) => {
+          const isCompiling = archSimulated && archMode === 'total' && idx === 0;
+          const isDead = archSimulated && archMode === 'naive';
+          const fill = isCompiling ? 'var(--sage-tint)' : (isDead ? 'var(--error-tint)' : 'var(--surface-container)');
+          const stroke = isCompiling ? 'var(--tertiary)' : (isDead ? 'var(--error)' : 'var(--outline)');
+          html += (
+            `<circle cx="${c.x}" cy="${c.y}" r="24" fill="${fill}" stroke="${stroke}" stroke-width="2"></circle>` +
+            `<text x="${c.x}" y="${c.y + 4}" text-anchor="middle" fill="var(--on-surface)" font-family="var(--font-label)" font-size="11">C#${c.id}</text>`
+          );
+        });
+
+        svg.innerHTML = html;
+
+        if (chip && explain) {
+          if (!archSimulated) {
+            chip.className = archMode === 'naive' ? 'status-chip chip-amber' : 'status-chip chip-sage';
+            chip.textContent = archMode === 'naive' ? `Modo vulnerable listo` : `Sin espera circular`;
+            explain.textContent = archMode === 'naive'
+              ? `En modo ingenuo cada coder pedirá su dongle izquierdo primero. Pulsa "Simular adquisición simultánea" para ver el interbloqueo.`
+              : `Con pick_order(), Coder #${archN} pide primero D0 (índice mínimo) en vez de D${archN - 1}. Pulsa "Simular adquisición simultánea" para verlo en acción.`;
+          } else if (archMode === 'naive') {
+            chip.className = 'status-chip chip-error';
+            chip.textContent = `DEADLOCK: Ciclo de espera cerrado`;
+            explain.textContent = `Todos los ${archN} coders tomaron su primer dongle y esperan indefinidamente el siguiente en círculo (líneas rojas). Ninguno puede avanzar ni liberar.`;
+          } else {
+            chip.className = 'status-chip chip-sage';
+            chip.textContent = `Progreso garantizado (C#1 compila)`;
+            explain.textContent = `Coder #${archN} intentó tomar D0 (ya tomado o disputado con C#1) en lugar de acaparar D${archN - 1}. Así, C#1 obtiene {D0, D${archN - 1}}, compila y libera para los demás.`;
+          }
+        }
+      }
+
+      document.querySelectorAll('[data-arch-n]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          archN = Number(btn.dataset.archN);
+          archSimulated = false;
+          renderArchitecture();
+        });
+      });
+
+      const archNaiveBtn = document.getElementById('arch-mode-naive');
+      const archTotalBtn = document.getElementById('arch-mode-total');
+      const archSimBtn = document.getElementById('arch-sim-btn');
+
+      if (archNaiveBtn) {
+        archNaiveBtn.addEventListener('click', () => {
+          archMode = 'naive';
+          renderArchitecture();
+        });
+      }
+      if (archTotalBtn) {
+        archTotalBtn.addEventListener('click', () => {
+          archMode = 'total';
+          renderArchitecture();
+        });
+      }
+      if (archSimBtn) {
+        archSimBtn.addEventListener('click', () => {
+          archSimulated = !archSimulated;
+          archSimBtn.textContent = archSimulated ? `Reiniciar simulación` : `Simular adquisición simultánea`;
+          renderArchitecture();
+        });
+      }
+
+      document.querySelectorAll('[data-coffman]').forEach((card) => {
+        card.addEventListener('click', () => {
+          const key = card.dataset.coffman;
+          const info = COFFMAN_DATA[key];
+          if (!info) return;
+          document.querySelectorAll('[data-coffman]').forEach((c) => {
+            c.classList.toggle('is-selected', c === card);
+          });
+          const lbl = document.getElementById('coffman-detail-label');
+          const ttl = document.getElementById('coffman-detail-title');
+          const bdy = document.getElementById('coffman-detail-body');
+          const cde = document.getElementById('coffman-detail-code');
+          if (lbl) lbl.textContent = info.label;
+          if (ttl) ttl.textContent = info.title;
+          if (bdy) bdy.textContent = info.body;
+          if (cde) cde.textContent = info.code;
+        });
+      });
+
+      renderArchitecture();
+    })();
+  </script>
+</body>
+</html>

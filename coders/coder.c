@@ -15,12 +15,19 @@
 
 static bool	run_compile(t_sim *sim, t_coder *coder)
 {
-	long long	start;
-
 	if (!dongle_acquire_pair(sim, coder))
 		return (false);
-	start = coder_begin_compile(sim, coder);
-	coder_sleep(sim, start + sim->args.t_compile);
+	if (coder_should_stop(sim))
+	{
+		dongle_release_pair(sim, coder);
+		return (false);
+	}
+	if (!coder_begin_compile(sim, coder))
+	{
+		dongle_release_pair(sim, coder);
+		return (false);
+	}
+	coder_sleep(sim, coder->last_compile_start + sim->args.t_compile);
 	dongle_release_pair(sim, coder);
 	coder_finish_compile(sim, coder);
 	return (true);

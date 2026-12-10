@@ -25,5 +25,6 @@ typedef enum e_logevent
 }	t_logevent;
 
 void	log_state(t_sim *sim, int coder_id, t_logevent event);
+void	log_burned(t_sim *sim, int coder_id);
 
 #endif

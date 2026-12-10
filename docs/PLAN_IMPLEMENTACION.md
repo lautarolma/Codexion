@@ -123,17 +123,16 @@ Dependencias: Fases 1, 2, 4.
 
 Dependencias: Fases 1, 5.
 
-- [ ] `monitor.c/.h`: `monitor_routine`.
-- [ ] Calcular deadline mínimo; `pthread_cond_timedwait` sobre `state_cond`.
-- [ ] Al despertar: por cada coder no terminado con `now >= deadline` → log `burned out`,
-      setear `stop`, soltar `state_mutex`, `broadcast` de `state_cond` y dongles.
-- [ ] Coder: `signal/broadcast` en `state_cond` al empezar/terminar compile.
-- [ ] Verificar carrera stop-vs-adquisición/compile (F4/F5, fases 4/5 ya implementadas): `dongle_acquire` chequea `stop` pero la toma no es atómica con ese check; un coder puede llegar a `coder_begin_compile` justo cuando se activa `stop`. Definir/validar el guardia (re-chequeo de `stop` antes de marcar compile o al tomar) sin romper jerarquía de locks.
-- [ ] Protocolo de stop completo (join de todos, sin cuelgues).
+- [x] `monitor.c/.h`, `monitor_utils.c`: `monitor_routine` + helpers.
+- [x] Calcular deadline minimo (`last_compile_start + t_burnout`, fallback `start_ms`); `pthread_cond_timedwait` sobre `state_cond`.
+- [x] Al despertar: por cada coder no terminado con `now >= deadline` -> log `burned out`, setear `stop`, soltar `state_mutex`, `broadcast` de `state_cond` y dongles.
+- [x] Coder: `broadcast` en `state_cond` al empezar/terminar compile (ya estaba desde F5).
+- [ ] Verificar carrera stop-vs-adquisicion/compile (F4/F5): guards en `take_dongle`, `run_compile` y `coder_begin_compile`. La mutacion de estado suelta `state_mutex` antes del log; el log revalida `stop` internamente. Pendiente de validacion end-to-end en F7.
+- [ ] Protocolo de stop completo (join de todos, sin cuelgues): depende de F7 (`sim_init/sim_destroy`, wiring de `main.c`).
+- [x] Validar retorno de `pthread_cond_timedwait` (error -> stop = 1 evita loop ocupado).
+- [ ] Riesgo documentado: `state_mutex` se sostiene durante `write()` en `log_state`/`log_burned` (~40 bytes a stdout local). El bloqueo del monitor es minimo en practica pero no esta acotado formalmente. Aceptado como tradeoff; revalidar con estres en F8.
 
-**Salida:** burnout detectado dentro de 10 ms; simulación termina limpia por objetivo o burnout.
-
----
+**Salida:** burnout detectado dentro de 10 ms (por validar en F7/F8); simulacion termina limpia por objetivo o burnout.
 
 ## Fase 7 — Integración, memoria y shutdown
 

@@ -11,8 +11,8 @@
 /* ************************************************************************** */
 
 #include "log.h"
-#include "aux_fmt.h"
 #include "aux_time.h"
+#include "aux_fmt.h"
 #include <unistd.h>
 
 static const char	*event_str(t_logevent event)
@@ -28,45 +28,30 @@ static const char	*event_str(t_logevent event)
 	return ("burned out");
 }
 
-static void	put_all(char *buf, int len)
+static void	put_all(const char *buf, int len)
 {
-	int	off;
-	int	result;
+	int	written;
+	int	ret;
 
-	off = 0;
-	while (off < len)
+	written = 0;
+	while (written < len)
 	{
-		result = (int)write(1, buf + off, (size_t)(len - off));
-		if (result <= 0)
+		ret = (int)write(1, buf + written, (size_t)(len - written));
+		if (ret <= 0)
 			return ;
-		off += result;
+		written += ret;
 	}
 }
 
-static bool	should_print(t_sim *sim, t_logevent event)
-{
-	bool	stop;
-
-	pthread_mutex_lock(&sim->state_mutex);
-	stop = (sim->stop != 0);
-	pthread_mutex_unlock(&sim->state_mutex);
-	if (!stop)
-		return (true);
-	return (event == LOG_BURNED);
-}
-
-void	log_state(t_sim *sim, int coder_id, t_logevent event)
+static void	log_write_line(t_sim *sim, int coder_id, t_logevent event)
 {
 	char		buf[128];
 	long long	ts;
 	int			len;
 
-	if (!should_print(sim, event))
-		return ;
 	ts = aux_now_ms() - sim->start_ms;
 	if (ts < 0)
 		ts = 0;
-	pthread_mutex_lock(&sim->log_mutex);
 	len = aux_fmt_ll(buf, ts);
 	buf[len++] = ' ';
 	len += aux_fmt_int(buf + len, coder_id);
@@ -74,5 +59,26 @@ void	log_state(t_sim *sim, int coder_id, t_logevent event)
 	len += aux_fmt_str(buf + len, event_str(event));
 	buf[len++] = '\n';
 	put_all(buf, len);
+}
+
+void	log_state(t_sim *sim, int coder_id, t_logevent event)
+{
+	pthread_mutex_lock(&sim->state_mutex);
+	if (sim->stop)
+	{
+		pthread_mutex_unlock(&sim->state_mutex);
+		return ;
+	}
+	pthread_mutex_lock(&sim->log_mutex);
+	log_write_line(sim, coder_id, event);
+	pthread_mutex_unlock(&sim->log_mutex);
+	pthread_mutex_unlock(&sim->state_mutex);
+}
+
+void	log_burned(t_sim *sim, int coder_id)
+{
+	sim->stop = 1;
+	pthread_mutex_lock(&sim->log_mutex);
+	log_write_line(sim, coder_id, LOG_BURNED);
 	pthread_mutex_unlock(&sim->log_mutex);
 }
