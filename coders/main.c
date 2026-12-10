@@ -38,6 +38,14 @@ static int	put_err(const char *msg)
 	return (1);
 }
 
+static int	start_monitor(t_sim *sim)
+{
+	if (pthread_create(&sim->monitor, NULL, monitor_routine, sim) != 0)
+		return (put_err("Error: could not create monitor thread\n"));
+	sim->monitor_started = 1;
+	return (0);
+}
+
 static int	start_coders(t_sim *sim)
 {
 	int	i;
@@ -77,23 +85,17 @@ int	main(int argc, char **argv)
 	t_sim	sim;
 	t_args	args;
 
-	if (parse_args(argc, argv, &args) != 0
-		|| sim_init(&sim, &args) != 0)
+	if (parse_args(argc, argv, &args) != 0)
+		return (1);
+	if (args.compiles_required == 0)
+		return (0);
+	if (sim_init(&sim, &args) != 0)
 		return (1);
 	sim.start_ms = aux_now_ms();
-	if (pthread_create(&sim.monitor, NULL, monitor_routine, &sim) != 0)
-	{
-		put_err("Error: could not create monitor thread\n");
-		sim_destroy(&sim);
-		return (1);
-	}
-	sim.monitor_started = 1;
+	if (start_monitor(&sim) != 0)
+		return (sim_destroy(&sim), 1);
 	if (start_coders(&sim) != 0)
-	{
-		pthread_join(sim.monitor, NULL);
-		sim_destroy(&sim);
-		return (1);
-	}
+		return (pthread_join(sim.monitor, NULL), sim_destroy(&sim), 1);
 	pthread_join(sim.monitor, NULL);
 	join_coders(&sim);
 	sim_destroy(&sim);

@@ -33,8 +33,10 @@ int	monitor_all_done(t_sim *sim)
 	int	need;
 
 	need = sim->args.compiles_required;
-	if (need <= 0)
+	if (need < 0)
 		return (0);
+	if (need == 0)
+		return (1);
 	i = 0;
 	while (i < sim->args.n_coders)
 	{

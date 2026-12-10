@@ -23,4 +23,7 @@ fclean: clean
 
 re: fclean all
 
-.PHONY: all clean fclean re
+test: $(NAME)
+	SKIP_BUILD=1 bash tests/run_tests.sh
+
+.PHONY: all clean fclean re test

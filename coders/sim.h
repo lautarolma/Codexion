@@ -94,4 +94,7 @@ typedef struct s_sim
 	int				monitor_started;
 }	t_sim;
 
+int		sim_init(t_sim *sim, t_args *args);
+void	sim_destroy(t_sim *sim);
+
 #endif

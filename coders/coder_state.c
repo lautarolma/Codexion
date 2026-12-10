@@ -32,7 +32,7 @@ static bool	all_done(t_sim *sim)
 
 	need = sim->args.compiles_required;
 	if (need <= 0)
-		return (false);
+		return (need == 0);
 	i = 0;
 	while (i < sim->args.n_coders)
 	{
