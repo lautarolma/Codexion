@@ -5,12 +5,97 @@
 /*                                                    +:+ +:+         +:+     */
 /*   By: laviles <laviles@student.42.fr>            +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
-/*   Created: 2026/12/07 03:01:33 by laviles           #+#    #+#             */
-/*   Updated: 2026/12/07 03:01:33 by laviles          ###   ########.fr       */
+/*   Created: 2026/12/09 00:00:00 by laviles           #+#    #+#             */
+/*   Updated: 2026/12/09 00:00:00 by laviles          ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
-int	main(void)
+#include "sim.h"
+#include "parse.h"
+#include "coder.h"
+#include "monitor.h"
+#include "aux_time.h"
+#include <stddef.h>
+#include <unistd.h>
+
+static int	put_err(const char *msg)
 {
+	int	len;
+	int	off;
+	int	ret;
+
+	len = 0;
+	while (msg[len])
+		len++;
+	off = 0;
+	while (off < len)
+	{
+		ret = (int)write(2, msg + off, (size_t)(len - off));
+		if (ret <= 0)
+			return (1);
+		off += ret;
+	}
+	return (1);
+}
+
+static int	start_coders(t_sim *sim)
+{
+	int	i;
+
+	i = 0;
+	while (i < sim->args.n_coders)
+	{
+		if (pthread_create(&sim->coders[i].thread, NULL,
+				coder_routine, &sim->coders[i]) != 0)
+		{
+			put_err("Error: pthread_create failed\n");
+			pthread_mutex_lock(&sim->state_mutex);
+			sim->stop = 1;
+			pthread_cond_broadcast(&sim->state_cond);
+			pthread_mutex_unlock(&sim->state_mutex);
+			monitor_wake_dongles(sim);
+			while (--i >= 0)
+				pthread_join(sim->coders[i].thread, NULL);
+			return (-1);
+		}
+		i++;
+	}
+	return (0);
+}
+
+static void	join_coders(t_sim *sim)
+{
+	int	i;
+
+	i = 0;
+	while (i < sim->args.n_coders)
+		pthread_join(sim->coders[i++].thread, NULL);
+}
+
+int	main(int argc, char **argv)
+{
+	t_sim	sim;
+	t_args	args;
+
+	if (parse_args(argc, argv, &args) != 0
+		|| sim_init(&sim, &args) != 0)
+		return (1);
+	sim.start_ms = aux_now_ms();
+	if (pthread_create(&sim.monitor, NULL, monitor_routine, &sim) != 0)
+	{
+		put_err("Error: could not create monitor thread\n");
+		sim_destroy(&sim);
+		return (1);
+	}
+	sim.monitor_started = 1;
+	if (start_coders(&sim) != 0)
+	{
+		pthread_join(sim.monitor, NULL);
+		sim_destroy(&sim);
+		return (1);
+	}
+	pthread_join(sim.monitor, NULL);
+	join_coders(&sim);
+	sim_destroy(&sim);
 	return (0);
 }

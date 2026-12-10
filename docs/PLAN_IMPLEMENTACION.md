@@ -134,22 +134,20 @@ Dependencias: Fases 1, 5.
 
 **Salida:** burnout detectado dentro de 10 ms (por validar en F7/F8); simulacion termina limpia por objetivo o burnout.
 
-## Fase 7 — Integración, memoria y shutdown
+## Fase 7 — Integracion, memoria y shutdown
 
 Dependencias: todas.
 
-- [ ] `sim.c/.h`: `sim_init` (mallocs exactos + `N*N` con chequeo de overflow),
-      `sim_destroy` (tolera init parcial).
-- [ ] `main.c`: parse → init → create monitor → create coders → join → destroy,
-      con un único `cleanup:`.
-- [ ] Error path de `pthread_create` a mitad: stop + broadcast + join de creados + destroy.
-- [ ] Confirmar integración del protocolo de stop end-to-end (incluye carrera stop-vs-adquisición/compile señalada en F6): ningún hilo queda colgado y no hay logs de estado después de `burned out`.
-- [ ] `make` limpio con `-Wall -Wextra -Werror`.
-- [ ] `valgrind --leak-check=full` sin leaks ni errores.
+- [x] `sim.c`: `sim_init` (mallocs exactos + `N*N` con chequeo de overflow),
+      `sim_destroy` (tolera init parcial: si `init_dongles` falla libera su propio array y marca NULL).
+- [x] `main.c`: parse -> init -> create monitor -> create coders -> join -> destroy,
+      con un unico cleanup por camino (exito o fallo de `pthread_create`).
+- [x] Error path de `pthread_create` a mitad: stop + broadcast + wake_dongles + join de creados + destroy.
+- [ ] Confirmar integracion del protocolo de stop end-to-end (incluye carrera stop-vs-adquisicion/compile senialada en F6): ningun hilo queda colgado y no hay logs de estado despues de `burned out`. Pendiente de build y test en F8.
+- [ ] `make` limpio con `-Wall -Wextra -Werror`: pendiente de compilacion (prohibida por regla del repo).
+- [ ] `valgrind --leak-check=full` sin leaks ni errores: pendiente de build y test en F8.
 
-**Salida:** binario `codexion` en la raíz; sin leaks.
-
----
+**Salida:** binario `codexion` en la raiz (a verificar); sin leaks (pendiente valgrind).
 
 ## Fase 8 — Pruebas
 
