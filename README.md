@@ -44,7 +44,8 @@ Example:
 
 ## Resources
 
-- 42 subject: `en.subject.pdf` / `docs/Codexion-Subject-v1.5-EN.md` (v1.5, source of truth)
+- 42 subject: [`docs/Codexion-Subject-v1.5-EN.md`](https://github.com/lautarolma/codexion_docs/blob/main/Codexion-Subject-v1.5-EN.md) (v1.5, source of truth)
+- Project documentation lives in a git submodule: fetch it with `git submodule update --init` (or clone with `--recurse-submodules`)
 - POSIX threads: `pthread_create`, `pthread_mutex_*`, `pthread_cond_*`
 - Dining Philosophers / deadlock (Coffman conditions) and resource-ordering
 - EDF (Earliest Deadline First) scheduling and min-heap priority queues
@@ -68,6 +69,6 @@ AI usage: used as a coding/review assistant for design discussion, code review, 
 
 ### 📐 Technical Architecture & Memory Design
 For a detailed visual breakdown of the custom min-heap data structure, thread synchronization, and memory management flow, see the architectural slide deck:
-📄 **[Codexion_Concurrency_and_Memory_Architecture.pdf](docs/Codexion_Concurrency_and_Memory_Architecture.pdf)**
+📄 **[Codexion_Concurrency_and_Memory_Architecture.pdf](https://github.com/lautarolma/codexion_docs/blob/main/Codexion_Concurrency_and_Memory_Architecture.pdf)**
 
 This document is useful for defense and technical review because it explains *why* the heap layout, waiter ordering, and memory ownership choices were made (not only *what* the code does).
