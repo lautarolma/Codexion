@@ -92,14 +92,30 @@ oracle_c() {
     '
 }
 
-# run_oracles: pipe stdin through all three
+# oracle_d: coder id must be in [1..N] (subject: "number ranging from 1 to number_of_coders")
+oracle_d() {
+    local n="$1"
+    awk -v N="$n" '
+    {
+        cid = $2 + 0
+        if (cid < 1 || cid > N) {
+            printf "coder id %s out of range 1..%d (line %d): %s\n", $2, N, NR, $0 > "/dev/stderr"
+            exit 1
+        }
+    }
+    END { exit 0 }
+    '
+}
+
+# run_oracles: pipe stdin through all four (d needs N)
 run_oracles() {
-    local out="$1" label="$2"
-    local a b c
+    local out="$1" label="$2" n="$3"
+    local a b c d
     a=$(echo "$out" | oracle_a 2>&1) || { bad "$label oracle(a) format: $a"; return; }
     b=$(echo "$out" | oracle_b 2>&1) || { bad "$label oracle(b) dongle-count: $b"; return; }
     c=$(echo "$out" | oracle_c 2>&1) || { bad "$label oracle(c) no-state-after-burnout: $c"; return; }
-    ok "$label oracles (a,b,c)"
+    d=$(echo "$out" | oracle_d "$n" 2>&1) || { bad "$label oracle(d) id-range 1..$n: $d"; return; }
+    ok "$label oracles (a,b,c,d)"
 }
 
 # =============================================================================
@@ -115,14 +131,14 @@ out=$(timeout $TIMEOUT $BIN 5 800 200 200 200 10 5 edf 2>&1)
 rc=$?
 if [ $rc -eq 0 ]; then ok "exit 0"; else bad "exit $rc (want 0)"; fi
 [ -n "$out" ] && ok "has output" || bad "empty output"
-run_oracles "$out" "EDF base"
+run_oracles "$out" "EDF base" 5
 
 # --- 2. Caso base FIFO -------------------------------------------------------
 echo "[2] Caso base FIFO"
 out=$(timeout $TIMEOUT $BIN 5 800 200 200 200 10 5 fifo 2>&1)
 rc=$?
 if [ $rc -eq 0 ]; then ok "exit 0"; else bad "exit $rc (want 0)"; fi
-run_oracles "$out" "FIFO base"
+run_oracles "$out" "FIFO base" 5
 
 # --- 3. N=1 determinista (burnout ~400ms) ------------------------------------
 echo "[3] N=1 determinista (burnout ~400 ms)"
@@ -136,21 +152,21 @@ if echo "$out" | grep -q "burned out"; then ok "burned out logged"; else bad "no
 # tolerance: 400 ms nominal, allow 10 ms.  wall time includes startup overhead so
 # we just check it is not absurdly slow (>2 s would indicate a hang).
 if [ $elapsed_ms -lt 2000 ]; then ok "finished in ${elapsed_ms} ms (< 2 s)"; else bad "took ${elapsed_ms} ms (possible hang)"; fi
-run_oracles "$out" "N=1 burnout"
+run_oracles "$out" "N=1 burnout" 1
 
 # --- 4. Cooldown 0 -----------------------------------------------------------
 echo "[4] Cooldown 0"
 out=$(timeout $TIMEOUT $BIN 3 800 200 200 200 3 0 edf 2>&1)
 rc=$?
 if [ $rc -eq 0 ]; then ok "exit 0"; else bad "exit $rc (want 0)"; fi
-run_oracles "$out" "cooldown 0"
+run_oracles "$out" "cooldown 0" 3
 
 # --- 5. Tiempos 0 ------------------------------------------------------------
 echo "[5] Tiempos 0 (all phases instant)"
 out=$(timeout $TIMEOUT $BIN 3 0 0 0 0 2 0 edf 2>&1)
 rc=$?
 if [ $rc -eq 0 ]; then ok "exit 0"; else bad "exit $rc (want 0)"; fi
-run_oracles "$out" "times 0"
+run_oracles "$out" "times 0" 3
 
 # --- 6. Cupo 0 (decision 0.3) ------------------------------------------------
 echo "[6] Cupo 0 (goal at t=0, empty output, exit 0)"
@@ -180,7 +196,7 @@ echo "[8] N=50 (no deadlock, no leak)"
 out=$(timeout $TIMEOUT $BIN 50 2000 50 50 50 3 10 edf 2>&1)
 rc=$?
 if [ $rc -eq 0 ]; then ok "exit 0"; else bad "exit $rc (want 0)"; fi
-run_oracles "$out" "N=50"
+run_oracles "$out" "N=50" 50
 
 # --- 9. Burnout: t_burnout < t_compile ---------------------------------------
 echo "[9] Burnout: t_burnout < t_compile"
@@ -188,7 +204,7 @@ out=$(timeout $TIMEOUT $BIN 5 100 500 100 100 10 0 edf 2>&1)
 rc=$?
 if [ $rc -eq 0 ]; then ok "exit 0"; else bad "exit $rc (want 0)"; fi
 if echo "$out" | grep -q "burned out"; then ok "burned out logged"; else bad "no 'burned out'"; fi
-run_oracles "$out" "burnout < compile"
+run_oracles "$out" "burnout < compile" 5
 
 # --- 10. Cooldown grande (no busy-wait) --------------------------------------
 echo "[10] Cooldown grande (timedwait check)"
@@ -197,7 +213,7 @@ echo "[10] Cooldown grande (timedwait check)"
 out=$(timeout $TIMEOUT $BIN 3 2000 100 100 100 2 500 fifo 2>&1)
 rc=$?
 if [ $rc -eq 0 ]; then ok "exit 0"; else bad "exit $rc (want 0)"; fi
-run_oracles "$out" "cooldown 500"
+run_oracles "$out" "cooldown 500" 3
 
 # =============================================================================
 # Stress tests

@@ -40,7 +40,7 @@ static void	init_coders(t_sim *sim)
 	i = 0;
 	while (i < sim->args.n_coders)
 	{
-		sim->coders[i].id = i;
+		sim->coders[i].id = i + 1;
 		sim->coders[i].left = i;
 		sim->coders[i].right = (i + 1) % sim->args.n_coders;
 		sim->coders[i].last_compile_start = 0;
