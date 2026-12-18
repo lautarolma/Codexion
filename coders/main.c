@@ -14,6 +14,7 @@
 #include "parse.h"
 #include "coder.h"
 #include "monitor.h"
+#include "dispatcher.h"
 #include "aux_time.h"
 #include <stddef.h>
 #include <unistd.h>
@@ -38,11 +39,30 @@ static int	put_err(const char *msg)
 	return (1);
 }
 
+static int	stop_sim(t_sim *sim)
+{
+	pthread_mutex_lock(&sim->state_mutex);
+	sim->stop = 1;
+	pthread_cond_broadcast(&sim->state_cond);
+	dispatcher_wake_all(sim);
+	pthread_mutex_unlock(&sim->state_mutex);
+	return (1);
+}
+
 static int	start_monitor(t_sim *sim)
 {
 	if (pthread_create(&sim->monitor, NULL, monitor_routine, sim) != 0)
 		return (put_err("Error: could not create monitor thread\n"));
 	sim->monitor_started = 1;
+	return (0);
+}
+
+static int	start_dispatcher(t_sim *sim)
+{
+	if (pthread_create(&sim->dispatcher, NULL,
+			dispatcher_routine, sim) != 0)
+		return (put_err("Error: could not create dispatcher thread\n"));
+	sim->dispatcher_started = 1;
 	return (0);
 }
 
@@ -57,11 +77,7 @@ static int	start_coders(t_sim *sim)
 				coder_routine, &sim->coders[i]) != 0)
 		{
 			put_err("Error: pthread_create failed\n");
-			pthread_mutex_lock(&sim->state_mutex);
-			sim->stop = 1;
-			pthread_cond_broadcast(&sim->state_cond);
-			pthread_mutex_unlock(&sim->state_mutex);
-			monitor_wake_dongles(sim);
+			stop_sim(sim);
 			while (--i >= 0)
 				pthread_join(sim->coders[i].thread, NULL);
 			return (-1);
@@ -80,6 +96,23 @@ static void	join_coders(t_sim *sim)
 		pthread_join(sim->coders[i++].thread, NULL);
 }
 
+static int	fail_dispatcher(t_sim *sim)
+{
+	stop_sim(sim);
+	pthread_join(sim->monitor, NULL);
+	sim_destroy(sim);
+	return (1);
+}
+
+static int	abort_run(t_sim *sim)
+{
+	stop_sim(sim);
+	pthread_join(sim->monitor, NULL);
+	pthread_join(sim->dispatcher, NULL);
+	sim_destroy(sim);
+	return (1);
+}
+
 int	main(int argc, char **argv)
 {
 	t_sim	sim;
@@ -94,9 +127,12 @@ int	main(int argc, char **argv)
 	sim.start_ms = aux_now_ms();
 	if (start_monitor(&sim) != 0)
 		return (sim_destroy(&sim), 1);
+	if (start_dispatcher(&sim) != 0)
+		return (fail_dispatcher(&sim), 1);
 	if (start_coders(&sim) != 0)
-		return (pthread_join(sim.monitor, NULL), sim_destroy(&sim), 1);
+		return (abort_run(&sim), 1);
 	pthread_join(sim.monitor, NULL);
+	pthread_join(sim.dispatcher, NULL);
 	join_coders(&sim);
 	sim_destroy(&sim);
 	return (0);

@@ -29,16 +29,16 @@ typedef enum e_state
 	ST_REFACTORING
 }	t_state;
 
-typedef struct s_waiter
+typedef struct s_request
 {
 	int			coder_id;
 	long long	deadline;
 	long long	seq;
-}	t_waiter;
+}	t_request;
 
 typedef struct s_heap
 {
-	t_waiter	*items;
+	t_request	*items;
 	int			size;
 	int			cap;
 }	t_heap;
@@ -47,11 +47,10 @@ typedef struct s_dongle
 {
 	int				id;
 	pthread_mutex_t	mutex;
-	pthread_cond_t	cond;
 	int				available;
 	int				holder;
+	int				reserved;
 	long long		cooldown_until;
-	t_heap			waiters;
 }	t_dongle;
 
 typedef struct s_coder
@@ -62,6 +61,8 @@ typedef struct s_coder
 	int				right;
 	long long		last_compile_start;
 	int				compiles_done;
+	int				grant;
+	pthread_cond_t	grant_cond;
 	t_state			state;
 	struct s_sim	*sim;
 }	t_coder;
@@ -82,16 +83,24 @@ typedef struct s_sim
 {
 	t_args			args;
 	t_coder			*coders;
+	int				coders_ready;
 	t_dongle		*dongles;
-	t_waiter		*waiter_pool;
+	int				dongles_ready;
+	t_request		*request_pool;
+	t_request		*deferred;
+	t_heap			requests;
 	long long		start_ms;
 	int				stop;
+	int				log_closed;
 	long long		next_seq;
 	pthread_mutex_t	state_mutex;
 	pthread_cond_t	state_cond;
-	pthread_mutex_t	log_mutex;
+	pthread_cond_t	dispatch_cond;
 	pthread_t		monitor;
 	int				monitor_started;
+	pthread_t		dispatcher;
+	int				dispatcher_started;
+	pthread_mutex_t	log_mutex;
 }	t_sim;
 
 int		sim_init(t_sim *sim, t_args *args);

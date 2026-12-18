@@ -14,40 +14,59 @@
 #include "aux_time.h"
 #include <stddef.h>
 
-bool	dongle_init(t_dongle *d, int id, t_waiter *slice, int cap)
+bool	dongle_init(t_dongle *d, int id)
 {
 	d->id = id;
 	d->available = 1;
 	d->holder = -1;
+	d->reserved = 0;
 	d->cooldown_until = 0;
-	d->waiters.items = slice;
-	d->waiters.size = 0;
-	d->waiters.cap = cap;
 	if (pthread_mutex_init(&d->mutex, NULL) != 0)
 		return (false);
-	if (pthread_cond_init(&d->cond, NULL) != 0)
-	{
-		pthread_mutex_destroy(&d->mutex);
-		return (false);
-	}
 	return (true);
 }
 
 void	dongle_destroy(t_dongle *d)
 {
-	pthread_cond_destroy(&d->cond);
 	pthread_mutex_destroy(&d->mutex);
 }
 
-void	dongle_release(t_sim *sim, t_dongle *d)
+static void	pick_order(t_coder *coder, int *first, int *second)
 {
-	long long	now;
+	*first = coder->left;
+	*second = coder->right;
+	if (*second < *first)
+	{
+		*first = coder->right;
+		*second = coder->left;
+	}
+}
 
-	now = aux_now_ms();
+static void	release_locked(t_dongle *d, long long until)
+{
 	pthread_mutex_lock(&d->mutex);
 	d->available = 1;
 	d->holder = -1;
-	d->cooldown_until = now + sim->args.cooldown;
-	pthread_cond_broadcast(&d->cond);
+	d->cooldown_until = until;
 	pthread_mutex_unlock(&d->mutex);
+}
+
+void	dongle_release_pair(t_sim *sim, t_coder *coder, bool apply_cooldown)
+{
+	int			first;
+	int			second;
+	long long	now;
+	long long	until;
+
+	pick_order(coder, &first, &second);
+	now = aux_now_ms();
+	until = now;
+	if (apply_cooldown)
+		until = now + sim->args.cooldown;
+	pthread_mutex_lock(&sim->state_mutex);
+	release_locked(&sim->dongles[first], until);
+	if (second != first)
+		release_locked(&sim->dongles[second], until);
+	pthread_cond_broadcast(&sim->dispatch_cond);
+	pthread_mutex_unlock(&sim->state_mutex);
 }

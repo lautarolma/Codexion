@@ -11,24 +11,28 @@
 /* ************************************************************************** */
 
 #include "coder.h"
+#include "dispatcher.h"
 #include "dongle.h"
+#include "log.h"
 
 static bool	run_compile(t_sim *sim, t_coder *coder)
 {
-	if (!dongle_acquire_pair(sim, coder))
+	if (!request_wait_grant(sim, coder))
 		return (false);
 	if (coder_should_stop(sim))
 	{
-		dongle_release_pair(sim, coder);
+		dongle_release_pair(sim, coder, false);
 		return (false);
 	}
+	log_state(sim, coder->id, LOG_TAKEN);
+	log_state(sim, coder->id, LOG_TAKEN);
 	if (!coder_begin_compile(sim, coder))
 	{
-		dongle_release_pair(sim, coder);
+		dongle_release_pair(sim, coder, false);
 		return (false);
 	}
 	coder_sleep(sim, coder->last_compile_start + sim->args.t_compile);
-	dongle_release_pair(sim, coder);
+	dongle_release_pair(sim, coder, true);
 	coder_finish_compile(sim, coder);
 	return (true);
 }

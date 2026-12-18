@@ -13,6 +13,7 @@
 #include "log.h"
 #include "aux_time.h"
 #include "aux_fmt.h"
+#include <stdbool.h>
 #include <unistd.h>
 
 static const char	*event_str(t_logevent event)
@@ -43,13 +44,11 @@ static void	put_all(const char *buf, int len)
 	}
 }
 
-static void	log_write_line(t_sim *sim, int coder_id, t_logevent event)
+static int	log_format_ts(long long ts, int coder_id, t_logevent event,
+		char *buf)
 {
-	char		buf[128];
-	long long	ts;
-	int			len;
+	int	len;
 
-	ts = aux_now_ms() - sim->start_ms;
 	if (ts < 0)
 		ts = 0;
 	len = aux_fmt_ll(buf, ts);
@@ -58,27 +57,50 @@ static void	log_write_line(t_sim *sim, int coder_id, t_logevent event)
 	buf[len++] = ' ';
 	len += aux_fmt_str(buf + len, event_str(event));
 	buf[len++] = '\n';
-	put_all(buf, len);
+	return (len);
+}
+
+static int	log_format_line(t_sim *sim, int coder_id, t_logevent event,
+		char *buf)
+{
+	long long	ts;
+
+	ts = aux_now_ms() - sim->start_ms;
+	return (log_format_ts(ts, coder_id, event, buf));
+}
+
+static bool	log_is_open(t_sim *sim)
+{
+	bool	open;
+
+	pthread_mutex_lock(&sim->state_mutex);
+	open = (sim->stop == 0);
+	pthread_mutex_unlock(&sim->state_mutex);
+	return (open);
 }
 
 void	log_state(t_sim *sim, int coder_id, t_logevent event)
 {
-	pthread_mutex_lock(&sim->state_mutex);
-	if (sim->stop)
-	{
-		pthread_mutex_unlock(&sim->state_mutex);
+	char	buf[128];
+	int		len;
+
+	if (!log_is_open(sim))
 		return ;
-	}
+	len = log_format_line(sim, coder_id, event, buf);
 	pthread_mutex_lock(&sim->log_mutex);
-	log_write_line(sim, coder_id, event);
+	if (!sim->log_closed)
+		put_all(buf, len);
 	pthread_mutex_unlock(&sim->log_mutex);
-	pthread_mutex_unlock(&sim->state_mutex);
 }
 
-void	log_burned(t_sim *sim, int coder_id)
+void	log_burned(t_sim *sim, int coder_id, long long now_ms)
 {
-	sim->stop = 1;
+	char	buf[128];
+	int		len;
+
+	len = log_format_ts(now_ms - sim->start_ms, coder_id, LOG_BURNED, buf);
 	pthread_mutex_lock(&sim->log_mutex);
-	log_write_line(sim, coder_id, LOG_BURNED);
+	sim->log_closed = 1;
+	put_all(buf, len);
 	pthread_mutex_unlock(&sim->log_mutex);
 }

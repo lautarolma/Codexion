@@ -11,6 +11,7 @@
 /* ************************************************************************** */
 
 #include "monitor.h"
+#include "dispatcher.h"
 #include "aux_time.h"
 #include "log.h"
 #include <errno.h>
@@ -18,10 +19,14 @@
 
 static void	handle_burnout(t_sim *sim, int victim)
 {
-	log_burned(sim, victim);
+	long long	now;
+
+	now = aux_now_ms();
+	sim->stop = 1;
 	pthread_cond_broadcast(&sim->state_cond);
+	dispatcher_wake_all(sim);
 	pthread_mutex_unlock(&sim->state_mutex);
-	monitor_wake_dongles(sim);
+	log_burned(sim, victim, now);
 }
 
 static void	wait_deadline(t_sim *sim, long long deadline)
@@ -56,7 +61,7 @@ void	*monitor_routine(void *arg)
 			wait_deadline(sim, deadline);
 	}
 	pthread_cond_broadcast(&sim->state_cond);
+	dispatcher_wake_all(sim);
 	pthread_mutex_unlock(&sim->state_mutex);
-	monitor_wake_dongles(sim);
 	return (NULL);
 }

@@ -11,6 +11,7 @@
 /* ************************************************************************** */
 
 #include "coder.h"
+#include "dispatcher.h"
 #include "aux_time.h"
 #include "log.h"
 #include <stddef.h>
@@ -59,34 +60,14 @@ bool	coder_begin_compile(t_sim *sim, t_coder *coder)
 	return (true);
 }
 
-static void	wake_dongles(t_sim *sim)
-{
-	int	i;
-
-	i = 0;
-	while (i < sim->args.n_coders)
-	{
-		pthread_mutex_lock(&sim->dongles[i].mutex);
-		pthread_cond_broadcast(&sim->dongles[i].cond);
-		pthread_mutex_unlock(&sim->dongles[i].mutex);
-		i++;
-	}
-}
-
 void	coder_finish_compile(t_sim *sim, t_coder *coder)
 {
-	int	stop_now;
-
-	stop_now = 0;
 	pthread_mutex_lock(&sim->state_mutex);
 	coder->compiles_done++;
 	if (sim->args.compiles_required > 0 && all_done(sim))
-	{
 		sim->stop = 1;
-		stop_now = 1;
-	}
 	pthread_cond_broadcast(&sim->state_cond);
+	if (sim->stop)
+		dispatcher_wake_all(sim);
 	pthread_mutex_unlock(&sim->state_mutex);
-	if (stop_now)
-		wake_dongles(sim);
 }

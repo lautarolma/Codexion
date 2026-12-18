@@ -13,16 +13,16 @@
 #include "sched_heap.h"
 #include <stdbool.h>
 
-static void	sched_swap(t_waiter *a, t_waiter *b)
+static void	sched_swap(t_request *a, t_request *b)
 {
-	t_waiter	tmp;
+	t_request	tmp;
 
 	tmp = *a;
 	*a = *b;
 	*b = tmp;
 }
 
-static bool	sched_less(t_sim *sim, t_waiter *a, t_waiter *b)
+static bool	sched_less(t_sim *sim, t_request *a, t_request *b)
 {
 	if (sim->args.scheduler == FIFO)
 		return (a->seq < b->seq);

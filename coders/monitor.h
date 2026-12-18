@@ -16,7 +16,6 @@
 # include "sim.h"
 
 void	*monitor_routine(void *arg);
-void	monitor_wake_dongles(t_sim *sim);
 int		monitor_all_done(t_sim *sim);
 /*
  * Stores the earliest deadline among coders that still need monitoring in

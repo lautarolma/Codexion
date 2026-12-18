@@ -13,20 +13,6 @@
 #include "monitor.h"
 #include <stddef.h>
 
-void	monitor_wake_dongles(t_sim *sim)
-{
-	int	i;
-
-	i = 0;
-	while (i < sim->args.n_coders)
-	{
-		pthread_mutex_lock(&sim->dongles[i].mutex);
-		pthread_cond_broadcast(&sim->dongles[i].cond);
-		pthread_mutex_unlock(&sim->dongles[i].mutex);
-		i++;
-	}
-}
-
 int	monitor_all_done(t_sim *sim)
 {
 	int	i;
