@@ -6,14 +6,13 @@
 /*   By: laviles <laviles@student.42.fr>            +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/12/07 03:08:53 by laviles           #+#    #+#             */
-/*   Updated: 2026/12/07 03:08:53 by laviles          ###   ########.fr       */
+/*   Updated: 2026/12/22 00:00:00 by laviles          ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
-#include "log.h"
+#include "log_internal.h"
 #include "aux_time.h"
 #include "aux_fmt.h"
-#include <stdbool.h>
 #include <unistd.h>
 
 static const char	*event_str(t_logevent event)
@@ -29,7 +28,7 @@ static const char	*event_str(t_logevent event)
 	return ("burned out");
 }
 
-static void	put_all(const char *buf, int len)
+void	put_all(const char *buf, int len)
 {
 	int	written;
 	int	ret;
@@ -44,8 +43,7 @@ static void	put_all(const char *buf, int len)
 	}
 }
 
-static int	log_format_ts(long long ts, int coder_id, t_logevent event,
-		char *buf)
+int	log_format_ts(long long ts, int coder_id, t_logevent event, char *buf)
 {
 	int	len;
 
@@ -60,8 +58,7 @@ static int	log_format_ts(long long ts, int coder_id, t_logevent event,
 	return (len);
 }
 
-static int	log_format_line(t_sim *sim, int coder_id, t_logevent event,
-		char *buf)
+int	log_format_line(t_sim *sim, int coder_id, t_logevent event, char *buf)
 {
 	long long	ts;
 
@@ -69,7 +66,7 @@ static int	log_format_line(t_sim *sim, int coder_id, t_logevent event,
 	return (log_format_ts(ts, coder_id, event, buf));
 }
 
-static bool	log_is_open(t_sim *sim)
+bool	log_is_open(t_sim *sim)
 {
 	bool	open;
 
@@ -77,30 +74,4 @@ static bool	log_is_open(t_sim *sim)
 	open = (sim->stop == 0);
 	pthread_mutex_unlock(&sim->state_mutex);
 	return (open);
-}
-
-void	log_state(t_sim *sim, int coder_id, t_logevent event)
-{
-	char	buf[128];
-	int		len;
-
-	if (!log_is_open(sim))
-		return ;
-	len = log_format_line(sim, coder_id, event, buf);
-	pthread_mutex_lock(&sim->log_mutex);
-	if (!sim->log_closed)
-		put_all(buf, len);
-	pthread_mutex_unlock(&sim->log_mutex);
-}
-
-void	log_burned(t_sim *sim, int coder_id, long long now_ms)
-{
-	char	buf[128];
-	int		len;
-
-	len = log_format_ts(now_ms - sim->start_ms, coder_id, LOG_BURNED, buf);
-	pthread_mutex_lock(&sim->log_mutex);
-	sim->log_closed = 1;
-	put_all(buf, len);
-	pthread_mutex_unlock(&sim->log_mutex);
 }
