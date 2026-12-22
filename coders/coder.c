@@ -24,8 +24,6 @@ static bool	run_compile(t_sim *sim, t_coder *coder)
 		dongle_release_pair(sim, coder, false);
 		return (false);
 	}
-	log_state(sim, coder->id, LOG_TAKEN);
-	log_state(sim, coder->id, LOG_TAKEN);
 	if (!coder_begin_compile(sim, coder))
 	{
 		dongle_release_pair(sim, coder, false);

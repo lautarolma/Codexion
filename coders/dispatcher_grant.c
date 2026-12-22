@@ -11,6 +11,7 @@
 /* ************************************************************************** */
 
 #include "dispatcher.h"
+#include <stdio.h>
 
 void	clear_reserved(t_sim *sim)
 {
@@ -85,6 +86,8 @@ bool	try_grant(t_sim *sim, t_request *req, long long now)
 	}
 	if (st != PS_READY)
 		return (false);
+	fprintf(stderr, "GRANT t=%lld id=%d seq=%lld deadline=%lld sched=%d\n",
+		now, coder->id, req->seq, req->deadline, sim->args.scheduler);
 	mark_taken(sim, a, coder->id);
 	mark_taken(sim, b, coder->id);
 	coder->grant = 1;

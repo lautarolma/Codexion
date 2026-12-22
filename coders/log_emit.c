@@ -26,6 +26,22 @@ void	log_state(t_sim *sim, int coder_id, t_logevent event)
 	pthread_mutex_unlock(&sim->log_mutex);
 }
 
+void	log_compile_start(t_sim *sim, int coder_id)
+{
+	char	buf[384];
+	int		len;
+
+	if (!log_is_open(sim))
+		return ;
+	len = log_format_line(sim, coder_id, LOG_TAKEN, buf);
+	len += log_format_line(sim, coder_id, LOG_TAKEN, buf + len);
+	len += log_format_line(sim, coder_id, LOG_COMPILING, buf + len);
+	pthread_mutex_lock(&sim->log_mutex);
+	if (!sim->log_closed)
+		put_all(buf, len);
+	pthread_mutex_unlock(&sim->log_mutex);
+}
+
 void	log_burned(t_sim *sim, int coder_id, long long now_ms)
 {
 	char	buf[128];

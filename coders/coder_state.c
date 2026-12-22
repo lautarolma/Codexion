@@ -56,7 +56,7 @@ bool	coder_begin_compile(t_sim *sim, t_coder *coder)
 	coder->state = ST_COMPILING;
 	pthread_cond_broadcast(&sim->state_cond);
 	pthread_mutex_unlock(&sim->state_mutex);
-	log_state(sim, coder->id, LOG_COMPILING);
+	log_compile_start(sim, coder->id);
 	return (true);
 }
 

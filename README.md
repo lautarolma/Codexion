@@ -51,7 +51,7 @@ Example:
 - Dining Philosophers / deadlock (Coffman conditions) and central arbitration
 - EDF (Earliest Deadline First) scheduling and min-heap priority queues
 
-AI usage: used as a coding/review assistant for design discussion, code review, and documentation drafting. All generated suggestions were reviewed and validated against the subject and the code.
+AI assistance was used to analyze concurrency behavior, review test scenarios, and implement targeted fixes in the dispatcher, monitor, cooldown, and logging paths. The architectural decisions and overall design are the author's.
 
 ## Blocking cases handled
 
@@ -59,7 +59,7 @@ AI usage: used as a coding/review assistant for design discussion, code review, 
 - **Starvation / fairness:** a single global min-heap (`sim->requests`, backed by `request_pool` of size `N`) holds all pending requests. FIFO orders by arrival `seq`; EDF orders by `last_compile_start + time_to_burnout` (falling back to `start_ms` for the first compile), with `coder_id` as a deterministic tie-breaker. `dispatch_grants` pops in priority order and defers requests that cannot be granted yet into `sim->deferred`, re-pushing them afterwards so no request is lost or overtaken. When a pair is in cooldown, both dongles are marked `reserved` (`PS_COOLING`) so a later request cannot jump ahead of the waiting head while the timer expires.
 - **Cooldown:** cooldown is applied on release only after a real compile (`dongle_release_pair(..., true)` sets `cooldown_until = now + dongle_cooldown` on both dongles). Aborted compiles release with `false` and no cooldown. The dispatcher wakes either on state broadcasts or on a timed wait to the earliest pending `cooldown_until` (`next_cooldown`), so grants never happen before cooldown expires.
 - **Burnout detection:** a dedicated monitor computes each coder's deadline `last_compile_start + time_to_burnout` and sleeps on `state_cond` via `pthread_cond_timedwait` until the next deadline. On burnout it stops the simulation, wakes all threads, and logs the event within 10 ms of the actual deadline.
-- **Log serialization:** all messages are formatted into a local buffer and emitted through a single `write(1, ...)` path guarded by `log_mutex`. Once `log_burned` runs, `log_closed` is set so no further state line can interleave or appear after the burnout message.
+- **Log serialization:** all messages are emitted through a single `write(1, ...)` path guarded by `log_mutex`. The two dongle-taken lines and compile line are emitted as one locked group, so another coder's log cannot split that sequence. Once `log_burned` runs, `log_closed` is set so no further state line can appear after the burnout message.
 
 ## Thread synchronization mechanisms
 
@@ -67,7 +67,7 @@ AI usage: used as a coding/review assistant for design discussion, code review, 
 - **Per-dongle `pthread_mutex_t`:** each dongle has its own mutex protecting `available`, `holder`, `reserved`, and `cooldown_until`. The dispatcher marks a pair taken (`mark_taken`) and releases update these fields (`release_locked`) while holding the dongle mutex; no dongle has a condition variable of its own — waiting happens through the dispatcher/coder condition variables instead.
 - **`grant_cond` (one per coder):** a coder enqueues its request, broadcasts `dispatch_cond`, and waits on its own `grant_cond` until the dispatcher sets `coder->grant = 1` and signals it, or until `stop`.
 - **`dispatch_cond`:** parks the dispatcher when there are no pending requests or when it must wait for the earliest cooldown (`pthread_cond_timedwait`). Coders, release, and shutdown broadcast it to trigger a new arbitration pass.
-- **`log_mutex`:** serializes the single `write(1, ...)` path so two messages never interleave on a line and the burnout line is always last.
+- **`log_mutex`:** serializes the `write(1, ...)` path and the compile-start log group (two dongle-taken lines followed by the compile line); the burnout line is always last.
 - **Stop protocol:** `stop` is set under `state_mutex`, then `state_cond`, every `grant_cond`, and `dispatch_cond` are broadcast (`dispatcher_wake_all`) so blocked coders, the monitor, and the dispatcher wake up and exit cleanly with all allocations freed in `sim_destroy`.
 
 ### 📐 Technical Architecture & Memory Design

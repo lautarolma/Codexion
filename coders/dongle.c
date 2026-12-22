@@ -59,11 +59,11 @@ void	dongle_release_pair(t_sim *sim, t_coder *coder, bool apply_cooldown)
 	long long	until;
 
 	pick_order(coder, &first, &second);
+	pthread_mutex_lock(&sim->state_mutex);
 	now = aux_now_ms();
 	until = now;
 	if (apply_cooldown)
 		until = now + sim->args.cooldown;
-	pthread_mutex_lock(&sim->state_mutex);
 	release_locked(&sim->dongles[first], until);
 	if (second != first)
 		release_locked(&sim->dongles[second], until);

@@ -25,7 +25,7 @@ static void	sched_swap(t_request *a, t_request *b)
 static bool	sched_less(t_sim *sim, t_request *a, t_request *b)
 {
 	if (sim->args.scheduler == FIFO)
-		return (a->seq < b->seq);
+		return (a->seq > b->seq);
 	if (a->deadline != b->deadline)
 		return (a->deadline < b->deadline);
 	return (a->coder_id < b->coder_id);

@@ -107,15 +107,70 @@ oracle_d() {
     '
 }
 
-# run_oracles: pipe stdin through all four (d needs N)
+# oracle_e: each compile line immediately follows two dongle-taken lines
+oracle_e() {
+    awk '
+    $3 == "is" && $4 == "compiling" {
+        for (i = NR - 2; i < NR; i++) {
+            count = split(history[i], fields, " ")
+            if (count != 6 || fields[2] != $2 || fields[3] != "has" || fields[4] != "taken" || fields[5] != "a" || fields[6] != "dongle") {
+                printf "compile line %d is not preceded by two takes for coder %s\n",
+                    NR, $2 > "/dev/stderr"
+                failed = 1
+                break
+            }
+        }
+    }
+    { history[NR] = $0 }
+    END { if (failed) exit 1 }
+    '
+}
+
+# run_oracles: pipe stdin through all five (d needs N)
 run_oracles() {
     local out="$1" label="$2" n="$3"
-    local a b c d
+    local a b c d e
     a=$(echo "$out" | oracle_a 2>&1) || { bad "$label oracle(a) format: $a"; return; }
     b=$(echo "$out" | oracle_b 2>&1) || { bad "$label oracle(b) dongle-count: $b"; return; }
     c=$(echo "$out" | oracle_c 2>&1) || { bad "$label oracle(c) no-state-after-burnout: $c"; return; }
     d=$(echo "$out" | oracle_d "$n" 2>&1) || { bad "$label oracle(d) id-range 1..$n: $d"; return; }
-    ok "$label oracles (a,b,c,d)"
+    e=$(echo "$out" | oracle_e 2>&1) || { bad "$label oracle(e) compile-takes: $e"; return; }
+    ok "$label oracles (a,b,c,d,e)"
+}
+
+# oracle_cooldown: overlapping dongle pairs must observe compile + cooldown
+oracle_cooldown() {
+    local n="$1" compile_ms="$2" cooldown_ms="$3"
+    awk -v N="$n" -v C="$compile_ms" -v D="$cooldown_ms" '
+    $3 == "is" && $4 == "compiling" {
+        coder = $2 + 0
+        first = (coder - 1) % N
+        second = coder % N
+        count = split(history[NR - 2], grant, " ")
+        if (count != 6) {
+            printf "missing grant time before compile line %d\n", NR > "/dev/stderr"
+            failed = 1
+            next
+        }
+        grant_time = grant[1] + 0
+        for (slot = 1; slot <= 2; slot++) {
+            dongle = first
+            if (slot == 2)
+                dongle = second
+            if (slot == 2 && dongle == first)
+                continue
+            if (seen[dongle] && grant_time < available_at[dongle] - 2) {
+                printf "dongle %d reused at %d before cooldown deadline %d\n",
+                    dongle, grant_time, available_at[dongle] > "/dev/stderr"
+                failed = 1
+            }
+            available_at[dongle] = ($1 + 0) + C + D
+            seen[dongle] = 1
+        }
+    }
+    { history[NR] = $0 }
+    END { if (failed) exit 1 }
+    '
 }
 
 # =============================================================================
@@ -214,6 +269,8 @@ out=$(timeout $TIMEOUT $BIN 3 2000 100 100 100 2 500 fifo 2>&1)
 rc=$?
 if [ $rc -eq 0 ]; then ok "exit 0"; else bad "exit $rc (want 0)"; fi
 run_oracles "$out" "cooldown 500" 3
+f=$(echo "$out" | oracle_cooldown 3 100 500 2>&1) \
+	&& ok "cooldown 500 oracle" || bad "cooldown 500 oracle: $f"
 
 # =============================================================================
 # Stress tests
