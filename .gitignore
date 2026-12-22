@@ -11,3 +11,6 @@ notes/
 
 # external reference
 mario_codexion/
+
+# Understand-Anything generated graph
+.ua/
